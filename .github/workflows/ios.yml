@@ -27,7 +27,7 @@ concurrency:
 jobs:
   build-ipa:
     name: Archive & package IPA
-    runs-on: macos-14
+    runs-on: macos-13
     timeout-minutes: 40
     env:
       SCHEME: DriveframeStudio
@@ -40,6 +40,7 @@ jobs:
 
       - name: Show toolchain
         run: |
+          uname -m
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
