@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f1e9">
+  <meta name="description" content="本地优先的车况面板设计工坊：调节主题、卡片和快捷项，即时预览并导出 JSON。">
+  <title>车境面板工坊 · Driveframe Studio</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/app.js"></script>
+  <script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));</script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="车境面板工坊首页">
+        <span class="brand-mark">车<span>·</span></span>
+        <span class="brand-copy"><strong>车境</strong><small>DRIVEFRAME STUDIO</small></span>
+      </a>
+      <div class="topbar-meta"><span class="local-dot"></span><span>本地工作区</span><span class="meta-divider"></span><span id="save-status">已自动保存</span></div>
+      <div class="topbar-actions">
+        <button class="button button-quiet log-trigger" id="log-open" type="button" aria-haspopup="dialog"><span aria-hidden="true">▤</span><span>日志</span><span class="log-badge" id="log-badge" hidden>0</span></button>
+        <button class="button button-quiet" id="import-button" type="button"><span aria-hidden="true">↥</span><span>导入方案</span></button>
+        <input id="import-file" type="file" accept="application/json,.json" hidden>
+        <button class="button button-primary" id="export-button" type="button"><span aria-hidden="true">↧</span><span>导出 JSON</span></button>
+      </div>
+    </header>
+
+    <main>
+    <section class="view" id="view-control">
+    <div class="studio-grid">
+      <aside class="editor-panel" aria-label="设计设置">
+        <div class="panel-heading">
+          <div><p class="eyebrow">DESIGN CONTROLS</p><h1>面板设置</h1></div>
+          <button class="icon-button" id="reset-button" type="button" title="恢复默认方案" aria-label="恢复默认方案">↺</button>
+        </div>
+        <nav class="editor-tabs" aria-label="设置分类">
+          <button class="editor-tab is-active" data-tab="appearance" type="button"><span>◐</span>外观</button>
+          <button class="editor-tab" data-tab="cards" type="button"><span>▤</span>卡片</button>
+          <button class="editor-tab" data-tab="shortcuts" type="button"><span>⌘</span>快捷项</button>
+          <button class="editor-tab" data-tab="profile" type="button"><span>◉</span>车辆</button>
+        </nav>
+        <section class="editor-content" id="editor-content" aria-live="polite"></section>
+        <footer class="panel-foot"><span class="tiny-shield">◆</span><span>设置仅保存在此设备，不会上传。</span></footer>
+      </aside>
+
+      <section class="preview-workspace" aria-label="面板实时预览">
+        <div class="workspace-heading">
+          <div><p class="eyebrow">LIVE CANVAS <span class="live-pulse"></span></p><h2>实时预览</h2></div>
+          <div class="preview-tools">
+            <div class="segmented" role="group" aria-label="预览尺寸">
+              <button class="segment is-active" data-view="phone" type="button" aria-pressed="true">手机</button>
+              <button class="segment" data-view="widget" type="button" aria-pressed="false">小组件</button>
+            </div>
+            <button class="icon-button fullscreen-button" id="fullscreen-button" type="button" title="切换预览尺寸" aria-label="切换预览尺寸">⛶</button>
+          </div>
+        </div>
+        <div class="canvas-stage is-phone" id="canvas-stage">
+          <div class="stage-orbit orbit-one"></div><div class="stage-orbit orbit-two"></div>
+          <div id="preview" class="preview-root"></div>
+          <div class="stage-caption"><span class="caption-swatch"></span>手机端画布 <span>·</span> 预览数据为固定演示样例</div>
+        </div>
+        <div class="workspace-bottom"><span>车境 · FUEL <b>0.4</b></span><span>方案变更会即时反映在画布中</span></div>
+      </section>
+
+      <aside class="inspector-panel" aria-label="项目摘要">
+        <div class="inspector-top"><div><p class="eyebrow">YOUR CANVAS</p><h2>设计摘要</h2></div><span class="file-badge">JSON</span></div>
+        <div class="summary-card">
+          <span class="summary-icon">✳</span><div><strong id="summary-name">Cobalt E5</strong><small>面板方案 · v1</small></div>
+          <button class="summary-edit" data-open-tab="profile" type="button" aria-label="编辑车辆信息">↗</button>
+        </div>
+        <div class="inspector-section"><div class="section-label"><span>当前主题</span><span id="summary-mode">深色</span></div><div class="theme-preview"><span class="theme-orb"></span><span class="theme-lines"><i></i><i></i><i></i></span><span class="theme-name" id="summary-accent">海盐青</span></div></div>
+        <div class="inspector-section"><div class="section-label"><span>画布内容</span><span id="summary-count">4 个卡片</span></div><div class="summary-list" id="summary-list"></div></div>
+        <div class="inspector-tip"><span>✦</span><p><strong>小提示</strong><br>试着切换卡片顺序，再导出 JSON 分享设计方案。</p></div>
+        <button class="button button-outline inspector-export" id="export-button-side" type="button">导出当前方案 <span>↗</span></button>
+      </aside>
+    </div>
+    </section>
+
+    <section class="view" id="view-bluetooth" hidden>
+      <header class="view-head">
+        <div><p class="eyebrow">BLUETOOTH</p><h1>蓝牙钥匙</h1></div>
+        <p class="view-sub">模拟配对状态、信号强度与无感开关锁。</p>
+      </header>
+      <div class="mine-grid" id="ble-body"></div>
+    </section>
+
+    <section class="view" id="view-mine" hidden>
+      <header class="view-head">
+        <div><p class="eyebrow">ME</p><h1>我的</h1></div>
+        <p class="view-sub">账号登录、运行日志与方案信息。</p>
+      </header>
+      <div class="mine-grid" id="mine-body"></div>
+    </section>
+    </main>
+    <nav class="dock" aria-label="主导航">
+      <button class="dock-item is-active" data-dock="control" type="button" aria-current="page"><i>▤</i><span>车控</span></button>
+      <button class="dock-item" data-dock="bluetooth" type="button"><i>⌁</i><span>蓝牙</span></button>
+      <button class="dock-item" data-dock="mine" type="button"><i>◎</i><span>我的</span></button>
+    </nav>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <div class="log-sheet" id="log-sheet" hidden>
+      <div class="log-backdrop" data-log-close></div>
+      <section class="log-panel" role="dialog" aria-modal="true" aria-labelledby="log-title" tabindex="-1">
+        <header class="log-head">
+          <div><p class="eyebrow">DIAGNOSTICS</p><h2 id="log-title">运行日志</h2></div>
+          <button class="icon-button" type="button" data-log-close aria-label="关闭日志">×</button>
+        </header>
+        <div class="log-meta" id="log-meta"></div>
+        <div class="log-toolbar">
+          <div class="segmented" id="log-filter" role="group" aria-label="日志筛选">
+            <button class="segment is-active" data-log-filter="" type="button">全部</button>
+            <button class="segment" data-log-filter="warn" type="button">警告+</button>
+            <button class="segment" data-log-filter="error" type="button">仅错误</button>
+          </div>
+          <span class="log-count" id="log-count"></span>
+        </div>
+        <ol class="log-list" id="log-list"></ol>
+        <footer class="log-foot">
+          <button class="auth-button" id="log-copy" type="button">复制全部</button>
+          <button class="auth-button is-quiet" id="log-download" type="button">下载 .log</button>
+          <button class="auth-button is-quiet" id="log-clear" type="button">清空</button>
+        </footer>
+        <p class="log-note">令牌、手机号、验证码在写入时已脱敏，可直接发送该文件。</p>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

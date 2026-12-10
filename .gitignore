@@ -1,0 +1,7 @@
+node_modules/
+dist-ios/
+ios/DriveframeStudio/www/
+*.xcarchive
+*.ipa
+.DS_Store
+__pycache__/

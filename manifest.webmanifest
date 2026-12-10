@@ -1,0 +1,13 @@
+{
+  "name": "车境面板工坊 · Driveframe Studio",
+  "short_name": "车境工坊",
+  "description": "本地设计和预览车况面板方案",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d1210",
+  "theme_color": "#101513",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "./assets/mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

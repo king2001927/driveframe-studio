@@ -1,0 +1,42 @@
+name: DriveframeStudio
+options:
+  bundleIdPrefix: studio.driveframe
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  generateEmptyDirectories: true
+settings:
+  base:
+    MARKETING_VERSION: "0.3.0"
+    CURRENT_PROJECT_VERSION: "3"
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+targets:
+  DriveframeStudio:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: DriveframeStudio
+        excludes:
+          - "Info.plist"
+          - "www"
+      - path: DriveframeStudio/www
+        type: folder
+    settings:
+      base:
+        PRODUCT_NAME: DriveframeStudio
+        PRODUCT_BUNDLE_IDENTIFIER: studio.driveframe.app
+        INFOPLIST_FILE: DriveframeStudio/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+        ENABLE_BITCODE: "NO"
+        ONLY_ACTIVE_ARCH: "NO"
+    scheme:
+      gatherCoverageData: false

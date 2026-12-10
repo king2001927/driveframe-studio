@@ -1,0 +1,127 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "ios/**"
+      - "index.html"
+      - "styles.css"
+      - "sw.js"
+      - "manifest.webmanifest"
+      - "assets/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - "src/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    name: Archive & package IPA
+    runs-on: macos-14
+    timeout-minutes: 40
+    env:
+      SCHEME: DriveframeStudio
+      PROJECT: DriveframeStudio.xcodeproj
+      IPA_NAME: DriveframeStudio-unsigned.ipa
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Bundle web assets for file:// loading
+        run: |
+          python3 scripts/bundle-web.py --out ios/DriveframeStudio/www
+          test -f ios/DriveframeStudio/www/bundle.js
+          test -f ios/DriveframeStudio/www/index.html
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate --spec project.yml
+
+      - name: Archive without code signing
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/DriveframeStudio.xcarchive \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ONLY_ACTIVE_ARCH=NO \
+            archive | tee build-archive.log | tail -n 60
+
+      - name: Verify app bundle
+        working-directory: ios
+        run: |
+          APP="build/DriveframeStudio.xcarchive/Products/Applications/${SCHEME}.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
+          test -f "$APP/www/index.html"
+          test -f "$APP/www/bundle.js"
+          echo "app size: $(du -sh "$APP" | cut -f1)"
+
+      - name: Package Payload into IPA
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          APP="build/DriveframeStudio.xcarchive/Products/Applications/${SCHEME}.app"
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          cd build/ipa
+          zip -qry "../../$IPA_NAME" Payload
+          cd ../..
+          ls -lh "$IPA_NAME"
+          unzip -l "$IPA_NAME" | head -n 12
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DriveframeStudio-unsigned-ipa
+          path: ios/${{ env.IPA_NAME }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach IPA to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ios/${{ env.IPA_NAME }}
+          generate_release_notes: true
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-log
+          path: ios/build-archive.log
+          if-no-files-found: ignore
