@@ -27,7 +27,7 @@ concurrency:
 jobs:
   build-ipa:
     name: Archive & package IPA
-    runs-on: macos-13
+    runs-on: macos-latest
     timeout-minutes: 40
     env:
       SCHEME: DriveframeStudio
