@@ -8,6 +8,7 @@ export const MG_APP_VERSION = '0.91.12';
 export const MG_DEFAULT_CONFIG = {
   appType: MG_APP_TYPE,
   accountSigningKey: '7348a8950be64ed280e88ce9',
+  vehicleSigningKey: '7348a8950be64ed280e88ce9',
   captchaID: 'b4800c43901c4113856a95938560ae0a',
 };
 
@@ -16,6 +17,7 @@ export const MG_PATHS = {
   login: '/app-mp/uais/1.0/quickLoginByVcodeV2',
   registerDevice: '/app-mp/user/1.0/registDeviceIdV2',
   vehicles: '/app-mp/user/1.0/findSimpleBoundVehicleList',
+  exchange: '/app-mp/user/1.1/getOutSideServiceToken',
 };
 
 export function normalizePhone(raw) {
@@ -42,7 +44,13 @@ export function createDeviceId(existing) {
 }
 
 // MGControl 的 13 个登录字段。顺序即序列化顺序，签名时原样参与。
-export function loginFields({ phone, vcode, sid = '', deviceId, phoneName = 'iPhone', appVersion = MG_APP_VERSION, appType = MG_APP_TYPE }) {
+export function deviceOSVersion() {
+  const ua = String(globalThis.navigator?.userAgent || '');
+  const match = ua.match(/OS (\d+)_(\d+)/);
+  return match ? `${match[1]}.${match[2]}` : '16.6';
+}
+
+export function loginFields({ phone, vcode, sid = '', deviceId, phoneName = 'iPhone', appVersion = MG_APP_VERSION, appType = MG_APP_TYPE, osVersion = deviceOSVersion() }) {
   return {
     uuid: deviceId,
     mobile_type: 'iOS',
@@ -56,7 +64,7 @@ export function loginFields({ phone, vcode, sid = '', deviceId, phoneName = 'iPh
     sid,
     platformType: 'iOS',
     brandCode: '2',
-    os_version: '18.5',
+    os_version: osVersion,
   };
 }
 
@@ -94,11 +102,20 @@ function shapeOf(payload) {
 export function createAuth({ baseUrl = MG_BASE, fetchImpl, timeout = 12000, onEvent, config = MG_DEFAULT_CONFIG } = {}) {
   const client = createClient({ baseUrl, fetchImpl, timeout, retries: 0, onEvent });
 
-  function signedCall(path, fields, { token } = {}) {
+  function signedCall(path, fields, { token, signingKey = config.accountSigningKey } = {}) {
     const dataJSON = JSON.stringify(fields);
-    const headers = mgHeaders({ signedPath: path, dataJSON, signingKey: config.accountSigningKey, appType: config.appType });
+    const headers = mgHeaders({ signedPath: path, dataJSON, signingKey, appType: config.appType });
     if (token) headers.token = token;
     return client.request(path, { method: 'POST', form: fields, headers });
+  }
+
+  // 登录响应不含令牌时，按 MG 的流程再换一次
+  function exchangeFields(loginData) {
+    const fields = { appType: config.appType, platformType: 'iOS' };
+    Object.entries(loginData || {}).forEach(([key, value]) => {
+      if (typeof value === 'string' || typeof value === 'number') fields[key] = value;
+    });
+    return fields;
   }
 
   return {
@@ -113,9 +130,18 @@ export function createAuth({ baseUrl = MG_BASE, fetchImpl, timeout = 12000, onEv
       const fields = loginFields({ phone: normalizePhone(phone), vcode: normalizeCode(vcode), sid, deviceId });
       const payload = await signedCall(MG_PATHS.login, fields);
       const data = payload?.data ?? payload ?? {};
-      const token = findToken(payload);
-      if (!token) throw new Error(`登录返回里没有令牌字段（顶层：${shapeOf(payload)}）`);
-      return { token, raw: payload, fields };
+      let token = findToken(payload);
+      let exchanged = null;
+      if (!token && data && typeof data === 'object') {
+        const fieldsForExchange = exchangeFields(data);
+        exchanged = await signedCall(MG_PATHS.exchange, fieldsForExchange, { signingKey: config.vehicleSigningKey || config.accountSigningKey });
+        token = findToken(exchanged);
+      }
+      if (!token) {
+        const inner = data && typeof data === 'object' ? Object.keys(data).slice(0, 12).join(',') : '';
+        throw new Error(`登录返回里没有令牌字段（顶层：${shapeOf(payload)}${inner ? `；data：${inner}` : ''}）`);
+      }
+      return { token, raw: payload, exchanged, fields };
     },
     async registerDevice({ token, deviceId, phoneName = 'iPhone' }) {
       const payload = await signedCall(MG_PATHS.registerDevice, {

@@ -58,7 +58,7 @@ function formatLine(entry) {
   return `${time} [${entry.level.toUpperCase().padEnd(5)}] ${entry.event}${data}`;
 }
 
-export function createLogger({ storage = null, limit = 300, now = () => Date.now(), key = 'driveframe.log.v1', version = '0.6.0' } = {}) {
+export function createLogger({ storage = null, limit = 300, now = () => Date.now(), key = 'driveframe.log.v1', version = '0.7.0' } = {}) {
   let entries = [];
   const listeners = new Set();
   let sequence = 0;

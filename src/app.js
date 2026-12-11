@@ -5,7 +5,7 @@ import { createAuth, normalizePhone, normalizeCode, createDeviceId, MG_BASE, MG_
 import { describeCode } from './net/errors.js';
 import { createLogger, maskPhone } from './log.js';
 
-const log = createLogger({ storage: localStorage, version: '0.6.0' });
+const log = createLogger({ storage: localStorage, version: '0.7.0' });
 
 const STORAGE_KEY = 'driveframe.studio.design.v1';
 const BASE_KEY = 'driveframe.studio.base.v1';
@@ -443,6 +443,7 @@ function logNetEvent(event) {
   const detail = { ...base, status: event.status, code: event.appCode, ms: event.ms };
   if (event.message) detail.message = event.message;
   if (event.keys) detail.keys = event.keys;
+  if (event.dataKeys) detail.data = event.dataKeys;
   if (event.ok) log.info('net.response', detail);
   else log.error('net.response', detail);
 }
@@ -452,7 +453,7 @@ function logMeta() {
     baseUrl,
     agent: navigator.userAgent,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    version: '0.6.0',
+    version: '0.7.0',
   };
 }
 function updateLogBadge() {

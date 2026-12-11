@@ -116,6 +116,7 @@ export function createClient({ baseUrl, token, fetchImpl, timeout = 8000, retrie
         ms: Date.now() - started,
         ok: true,
         keys: data && typeof data === 'object' ? Object.keys(data).slice(0, 10).join(',') : typeof data,
+        dataKeys: data?.data && typeof data.data === 'object' ? Object.keys(data.data).slice(0, 12).join(',') : undefined,
       });
       return data;
     } catch (error) {
