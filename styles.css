@@ -802,3 +802,12 @@ body.is-night input[type="range"]::-webkit-slider-thumb{background:var(--accent)
 .captcha-slot iframe,.captcha-slot div{max-width:100%}
 .captcha-host .auth-button{width:100%}
 body.is-night .captcha-host{background:#1b2620;border-color:var(--line)}
+
+/* ---------- 日志分享按钮 ---------- */
+.log-foot-four{grid-template-columns:1.35fr 1fr 1fr 0.85fr}
+.log-foot-secondary{grid-template-columns:1fr;margin-top:7px}
+.log-foot-secondary .auth-button{min-height:32px}
+@media(max-width:430px){
+  .log-foot-four{grid-template-columns:1fr 1fr;gap:6px}
+  .log-foot-four .auth-button{font-size:9px}
+}

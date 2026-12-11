@@ -1,6 +1,6 @@
 // 纯逻辑日志模块：脱敏、环形缓冲、文本导出。不依赖 DOM，便于单测。
 export const LEVELS = ['debug', 'info', 'warn', 'error'];
-const SENSITIVE_KEY = /^(authorization|token|accessToken|refreshToken|vcode|smsCode|password|secret|cookie|setCookie|sign|apiKey)$/i;
+const SENSITIVE_KEY = /^(authorization|token|accessToken|refreshToken|vcode|smsCode|password|secret|cookie|setCookie|sign|apiKey|NECaptchaValidate|validate)$/i;
 const LOOSE_SENSITIVE = /token|secret|password|cookie|authorization|sign/i;
 
 export function maskSecret(value) {
@@ -58,7 +58,7 @@ function formatLine(entry) {
   return `${time} [${entry.level.toUpperCase().padEnd(5)}] ${entry.event}${data}`;
 }
 
-export function createLogger({ storage = null, limit = 300, now = () => Date.now(), key = 'driveframe.log.v1', version = '0.7.0' } = {}) {
+export function createLogger({ storage = null, limit = 300, now = () => Date.now(), key = 'driveframe.log.v1', version = '0.8.0' } = {}) {
   let entries = [];
   const listeners = new Set();
   let sequence = 0;

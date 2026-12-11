@@ -5,7 +5,7 @@ import { createAuth, normalizePhone, normalizeCode, createDeviceId, MG_BASE, MG_
 import { describeCode } from './net/errors.js';
 import { createLogger, maskPhone } from './log.js';
 
-const log = createLogger({ storage: localStorage, version: '0.7.0' });
+const log = createLogger({ storage: localStorage, version: '0.8.0' });
 
 const STORAGE_KEY = 'driveframe.studio.design.v1';
 const BASE_KEY = 'driveframe.studio.base.v1';
@@ -453,7 +453,7 @@ function logMeta() {
     baseUrl,
     agent: navigator.userAgent,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    version: '0.7.0',
+    version: '0.8.0',
   };
 }
 function updateLogBadge() {
@@ -506,6 +506,36 @@ async function copyLog() {
     showToast(ok ? '日志已复制到剪贴板' : '复制被拦截，请用「下载 .log」');
   }
 }
+
+async function shareLog() {
+  const text = log.exportText(logMeta());
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const filename = `driveframe-log-${stamp}.log`;
+  const bridge = globalThis.webkit?.messageHandlers?.share;
+  if (bridge && typeof bridge.postMessage === 'function') {
+    bridge.postMessage({ filename, text });
+    showToast('已打开系统分享');
+    log.info('ui.log-share', { via: 'native', bytes: text.length });
+    return;
+  }
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Driveframe Studio 日志', text });
+      showToast('已唤起分享');
+      return;
+    } catch (error) {
+      log.warn('ui.log-share-cancelled', { reason: error?.message || 'cancelled' });
+    }
+  }
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url; anchor.download = filename;
+  document.body.append(anchor); anchor.click(); anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('已导出文件');
+}
+
 function downloadLog() {
   const text = log.exportText(logMeta());
   const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
@@ -584,6 +614,13 @@ document.addEventListener('click', event => {
   if (event.target.closest('#sms-send')) { sendSmsCode(); return; }
   if (event.target.closest('#sms-login')) { smsLogin(); return; }
   if (event.target.closest('#auth-clear')) { clearSession(); return; }
+  if (event.target.closest('#log-share')) { shareLog(); return; }
+  if (event.target.closest('#log-copy')) { copyLog(); return; }
+  if (event.target.closest('#log-download')) { downloadLog(); return; }
+  if (event.target.closest('#log-clear')) {
+    if (window.confirm('清空本机日志？')) { log.clear(); renderLog(); updateLogBadge(); showToast('日志已清空'); }
+    return;
+  }
   if (event.target.closest('#import-button')) { $('#import-file').click(); return; }
   if (event.target.closest('#export-button, #export-button-side')) { exportDesign(); return; }
   if (event.target.closest('#reset-button')) {
@@ -729,9 +766,12 @@ function logPanelHTML() {
     </div>
     <ol class="log-list log-list-inline" id="mine-log-list"></ol>
     <div class="log-foot">
-      <button class="auth-button" data-log-action="copy" type="button">复制</button>
-      <button class="auth-button is-quiet" data-log-action="download" type="button">下载 .log</button>
-      <button class="auth-button is-quiet" data-log-action="clear" type="button">清空</button>
+      <button class="auth-button" data-log-action="share" type="button">分享</button>
+      <button class="auth-button is-quiet" data-log-action="copy" type="button">复制</button>
+      <button class="auth-button is-quiet" data-log-action="download" type="button">下载</button>
+    </div>
+    <div class="log-foot log-foot-secondary">
+      <button class="auth-button is-quiet" data-log-action="clear" type="button">清空日志</button>
     </div>
   </article>`;
 }
@@ -885,7 +925,8 @@ document.addEventListener('click', event => {
   const logAction = event.target.closest('[data-log-action]');
   if (logAction) {
     const action = logAction.dataset.logAction;
-    if (action === 'copy') copyLog();
+    if (action === 'share') shareLog();
+    else if (action === 'copy') copyLog();
     else if (action === 'download') downloadLog();
     else if (action === 'clear' && window.confirm('清空本机日志？')) {
       log.clear(); renderMineLog(); updateLogBadge(); showToast('日志已清空');

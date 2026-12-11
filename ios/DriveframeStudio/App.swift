@@ -20,6 +20,7 @@ struct WebCanvasView: UIViewControllerRepresentable {
 
 final class WebCanvasController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
     private static let bridgeName = "net"
+    private static let shareName = "share"
 
     // 注入到文档开头：把原生回调转成 Promise 的兑现函数
     private static let bridgeSource = """
@@ -43,6 +44,7 @@ final class WebCanvasController: UIViewController, WKNavigationDelegate, WKScrip
 
         let contentController = WKUserContentController()
         contentController.add(self, name: Self.bridgeName)
+        contentController.add(self, name: Self.shareName)
         contentController.addUserScript(
             WKUserScript(source: Self.bridgeSource, injectionTime: .atDocumentStart, forMainFrameOnly: true)
         )
@@ -67,6 +69,7 @@ final class WebCanvasController: UIViewController, WKNavigationDelegate, WKScrip
 
     deinit {
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: Self.bridgeName)
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: Self.shareName)
     }
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -108,6 +111,14 @@ final class WebCanvasController: UIViewController, WKNavigationDelegate, WKScrip
     // MARK: - 原生网络桥
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == Self.shareName {
+            if let payload = message.body as? [String: Any],
+               let text = payload["text"] as? String {
+                presentShare(text: text, filename: (payload["filename"] as? String) ?? "driveframe-log.txt")
+            }
+            return
+        }
+
         guard message.name == Self.bridgeName,
               let payload = message.body as? [String: Any],
               let requestId = payload["id"] as? String,
@@ -142,6 +153,28 @@ final class WebCanvasController: UIViewController, WKNavigationDelegate, WKScrip
             }
         }
         task.resume()
+    }
+
+    // MARK: - 分享面板
+
+    private func presentShare(text: String, filename: String) {
+        let safeName = filename.isEmpty ? "driveframe-log.txt" : filename
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(safeName)
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            if let popover = activity.popoverPresentationController {
+                popover.sourceView = self.view
+                popover.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 0, height: 0)
+                popover.permittedArrowDirections = []
+            }
+            self.present(activity, animated: true)
+        }
     }
 
     private static func jsString(_ value: String) -> String {
