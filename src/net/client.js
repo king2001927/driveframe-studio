@@ -41,11 +41,12 @@ export function nativeFetch(url, options = {}) {
 }
 
 function pickCode(data, status) {
-  const raw = data?.code ?? data?.errCode ?? data?.errorCode;
+  const raw = data?.err_resp?.code ?? data?.code ?? data?.errCode ?? data?.errorCode;
   return raw === undefined || raw === null ? `HTTP_${status}` : raw;
 }
 function pickMessage(data, status) {
-  return data?.message ?? data?.msg ?? data?.error ?? `HTTP ${status}`;
+  const err = data?.err_resp;
+  return err?.msg ?? err?.desc ?? data?.message ?? data?.msg ?? data?.error ?? `HTTP ${status}`;
 }
 
 export function createClient({ baseUrl, token, fetchImpl, timeout = 8000, retries = 1, onEvent } = {}) {
@@ -57,7 +58,7 @@ export function createClient({ baseUrl, token, fetchImpl, timeout = 8000, retrie
     if (!root) throw new NetError('未填写服务地址', { code: 'NO_BASE' });
     const started = Date.now();
     const base = { method, path, hasToken: Boolean(token) };
-    emit({ phase: 'request', ...base, body });
+    emit({ phase: 'request', ...base, body, form });
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     const relay = () => controller.abort();
@@ -88,6 +89,13 @@ export function createClient({ baseUrl, token, fetchImpl, timeout = 8000, retrie
       let data = null;
       if (text) {
         try { data = JSON.parse(text); } catch { data = { raw: text }; }
+      }
+      // MG 线路失败时仍返回 HTTP 200，错误放在 err_resp 里
+      if (data && typeof data === 'object' && data.err_resp) {
+        const code = data.err_resp.code ?? 'ERR_RESP';
+        const reason = data.err_resp.msg || data.err_resp.desc || '请求被拒绝';
+        emit({ phase: 'response', ...base, status: response.status, appCode: code, ms: Date.now() - started, ok: false, message: reason });
+        throw new NetError(reason, { code, status: response.status, retryable: false, payload: data });
       }
       if (!response.ok) {
         const code = pickCode(data, response.status);

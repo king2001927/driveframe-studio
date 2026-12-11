@@ -338,15 +338,15 @@ async function sendSmsCode() {
   if (button) { button.disabled = true; button.textContent = '发送中…'; }
   try {
     const result = await createAuth({ baseUrl: base, onEvent: logNetEvent }).sendCode({ phone, validation: smsValidation });
-    log.info('auth.send-code.ok', { path: MG_PATHS.sendCode, sid: result.sid });
-    session = { ...session, message: `验证码已发送到 ${phone.replace(/^(\d{3})\d{4}/, '$1****')}${smsValidation ? '' : ' · 未填人机验证 token'}` };
+    log.info('auth.send-code.ok', { path: MG_PATHS.sendCode, sid: result.sid, hasErrp: Boolean(result.raw?.err_resp) });
+    session = { ...session, message: `验证码已请求发送 · ${phone.replace(/^(\d{3})\d{4}/, '$1****')}${smsValidation ? '' : ' · 未填人机验证 token'}` };
     refreshAuthViews();
     startCountdown(60);
     showToast('验证码已发送');
   } catch (error) {
     smsCountdown = 0;
     log.error('auth.send-code.failed', { code: error.code ?? 'SMS', reason: error.message });
-    session = { ...session, state: 'failed', message: `[${error.code ?? 'SMS'}] ${error.message}` };
+    session = { ...session, state: 'failed', message: `[${error.code ?? 'SMS'}] ${error.message}${error.code === '21102' || error.code === '21101' ? ' · 先过人机验证再发码' : ''}` };
     renderAll();
     showToast('验证码发送失败');
   }
@@ -391,10 +391,11 @@ async function smsLogin() {
 function logNetEvent(event) {
   const base = { method: event.method, path: event.path };
   if (event.phase === 'request') {
-    log.debug('net.request', { ...base, hasToken: event.hasToken, body: event.body });
+    log.debug('net.request', { ...base, hasToken: event.hasToken, body: event.form ?? event.body });
     return;
   }
   const detail = { ...base, status: event.status, code: event.appCode, ms: event.ms };
+  if (event.message) detail.message = event.message;
   if (event.ok) log.info('net.response', detail);
   else log.error('net.response', detail);
 }
