@@ -442,6 +442,7 @@ function logNetEvent(event) {
   }
   const detail = { ...base, status: event.status, code: event.appCode, ms: event.ms };
   if (event.message) detail.message = event.message;
+  if (event.keys) detail.keys = event.keys;
   if (event.ok) log.info('net.response', detail);
   else log.error('net.response', detail);
 }

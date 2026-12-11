@@ -69,6 +69,28 @@ export function sendCodeFields({ phone, validation = '', captchaID }) {
   };
 }
 
+
+// 服务端把令牌放在哪一层并不固定，这里做一次有界的深度查找
+export function findToken(payload) {
+  const skip = new Set(['signedPath', 'appType', 'signature', 'captchaId']);
+  const walk = (node, depth) => {
+    if (!node || typeof node !== 'object' || depth > 5) return null;
+    for (const [key, value] of Object.entries(node)) {
+      if (skip.has(key)) continue;
+      if (typeof value === 'string' && value.length >= 16 && /token|ticket/i.test(key)) return value;
+      const nested = walk(value, depth + 1);
+      if (nested) return nested;
+    }
+    return null;
+  };
+  return walk(payload, 0);
+}
+
+function shapeOf(payload) {
+  if (!payload || typeof payload !== 'object') return String(payload).slice(0, 40);
+  return Object.keys(payload).slice(0, 10).join(',');
+}
+
 export function createAuth({ baseUrl = MG_BASE, fetchImpl, timeout = 12000, onEvent, config = MG_DEFAULT_CONFIG } = {}) {
   const client = createClient({ baseUrl, fetchImpl, timeout, retries: 0, onEvent });
 
@@ -91,8 +113,8 @@ export function createAuth({ baseUrl = MG_BASE, fetchImpl, timeout = 12000, onEv
       const fields = loginFields({ phone: normalizePhone(phone), vcode: normalizeCode(vcode), sid, deviceId });
       const payload = await signedCall(MG_PATHS.login, fields);
       const data = payload?.data ?? payload ?? {};
-      const token = data.token ?? payload?.token;
-      if (!token) throw new Error('登录返回里没有令牌字段');
+      const token = findToken(payload);
+      if (!token) throw new Error(`登录返回里没有令牌字段（顶层：${shapeOf(payload)}）`);
       return { token, raw: payload, fields };
     },
     async registerDevice({ token, deviceId, phoneName = 'iPhone' }) {

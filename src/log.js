@@ -33,7 +33,7 @@ export function redact(input, depth = 0) {
     for (const [key, value] of Object.entries(input)) {
       if (SENSITIVE_KEY.test(key) || (LOOSE_SENSITIVE.test(key) && /token|secret|password/i.test(key))) {
         output[key] = typeof value === 'string' ? maskSecret(value) : '[redacted]';
-      } else if (/phone|mobile/i.test(key)) {
+      } else if (/^(phone|mobile|mobilePhone|mobileNo|tel|telephone)$/i.test(key)) {
         output[key] = maskPhone(value);
       } else {
         output[key] = redact(value, depth + 1);

@@ -108,7 +108,15 @@ export function createClient({ baseUrl, token, fetchImpl, timeout = 8000, retrie
           payload: data,
         });
       }
-      emit({ phase: 'response', ...base, status: response.status, appCode: data?.code ?? 0, ms: Date.now() - started, ok: true });
+      emit({
+        phase: 'response',
+        ...base,
+        status: response.status,
+        appCode: data?.code ?? 0,
+        ms: Date.now() - started,
+        ok: true,
+        keys: data && typeof data === 'object' ? Object.keys(data).slice(0, 10).join(',') : typeof data,
+      });
       return data;
     } catch (error) {
       if (error instanceof NetError) {
