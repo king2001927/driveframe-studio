@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; connect-src https: http: data:; img-src 'self' file: data: https: http:; style-src 'self' file: 'unsafe-inline' https: http:; script-src 'self' file: blob: https: http: 'unsafe-inline' 'unsafe-eval'; frame-src https: http:; form-action 'none'; object-src 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#090d1a">
+  <title>车境 · MG Fusion</title>
+    <link rel="stylesheet" href="dark.css?v=0400">
+  <script defer src="logic.js?v=0400"></script>
+  <script defer src="mgsign.js?v=0400"></script>
+  <script src="diagnostics.js?v=0400" defer></script><script src="telemetry.js?v=0400" defer></script><script src="native-adapter.js?v=0400" defer></script><script defer src="auth.js?v=0400"></script>
+  <script src="refresh-cycle.js?v=0400" defer></script><script defer src="app.js?v=0400"></script>
+<script defer src="dark-ui.js?v=0400"></script><script src="ble-native.js?v=0400" defer></script></head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="i-mark" viewbox="0 0 24 24"><path d="M3 14 8 5h5l-5 9zm8 5 5-9h5l-5 9z" fill="currentColor" stroke="none"></path></symbol>
+    <symbol id="i-grid" viewbox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></symbol>
+    <symbol id="i-energy" viewbox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7z"></path></symbol>
+    <symbol id="i-lock" viewbox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"></rect><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"></path></symbol>
+    <symbol id="i-door" viewbox="0 0 24 24"><path d="M4 20V10l6-6h8l2 6v10zM4 11h16m-5 4h2"></path></symbol>
+    <symbol id="i-battery" viewbox="0 0 24 24"><rect x="2" y="6" width="18" height="12" rx="2"></rect><path d="M22 10v4M7 10v4m4-4v4"></path></symbol>
+    <symbol id="i-fuel" viewbox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16M2 21h13M4 11h9m0 2h2a2 2 0 0 1 2 2v2a2 2 0 1 0 4 0v-7l-3-4"></path></symbol>
+    <symbol id="i-wheel" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle><path d="M12 9V3m2.5 10.5 5 3.5m-10-3.5-5 3.5"></path></symbol>
+    <symbol id="i-arrow" viewbox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"></path></symbol>
+    <symbol id="i-car" viewbox="0 0 24 24"><path d="m4 11 2-6h12l2 6m-17 6v3m18-3v3"></path><rect x="3" y="11" width="18" height="6" rx="2"></rect><path d="M7 14h1m8 0h1"></path></symbol>
+  <symbol id="i-home" viewbox="0 0 24 24"><path d="m3 11 9-8 9 8M5 10v11h14V10m-10 11v-7h6v7"></path></symbol><symbol id="i-refresh" viewbox="0 0 24 24"><path d="M20 7v5h-5M20 12a8 8 0 1 1-3-6"></path></symbol><symbol id="i-unlock" viewbox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"></rect><path d="M8 10V7a4 4 0 0 1 7-2m-3 10v2"></path></symbol><symbol id="i-snow" viewbox="0 0 24 24"><path d="M12 2v20M3.4 7l17.2 10M3.4 17 20.6 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-1-1-4m10 14-1-4 4-1M4 14l4 1-1 4m10-14-1 4 4 1"></path></symbol><symbol id="i-boot" viewbox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5zM3 8v10l9 4 9-4V8m-9 5v9"></path></symbol><symbol id="i-horn" viewbox="0 0 24 24"><path d="m3 9 12-4v14L3 15zM15 7l4-3v16l-4-3M6 16l2 5h3l-2-4m13-9v8"></path></symbol><symbol id="i-key" viewbox="0 0 24 24"><circle cx="9" cy="7" r="4"></circle><path d="M9 11v10h4v-3h-2v-3h2v-4m-4-5h.01"></path></symbol><symbol id="i-location" viewbox="0 0 24 24"><path d="m21 3-7 18-3-8-8-3z"></path></symbol><symbol id="i-settings" viewbox="0 0 24 24"><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z"></path><circle cx="12" cy="12" r="3"></circle></symbol><symbol id="i-sliders" viewbox="0 0 24 24"><path d="M3 6h6m4 0h8M3 12h10m4 0h4M3 18h3m4 0h11"></path><circle cx="11" cy="6" r="2"></circle><circle cx="15" cy="12" r="2"></circle><circle cx="8" cy="18" r="2"></circle></symbol><symbol id="i-temp" viewbox="0 0 24 24"><path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0m3-8v11m7-10h3m-3 4h2"></path></symbol><symbol id="i-window" viewbox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M3 12h18M12 4v16"></path></symbol><symbol id="i-odometer" viewbox="0 0 24 24"><path d="M4 19a10 10 0 1 1 16 0M12 12l5-5M5 7l2 2m10 0 2-2m-7-5v3"></path></symbol><symbol id="i-chevron" viewbox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></symbol></svg>
+  <div id="notice" class="notice" role="alert" hidden></div><header class="mast"><div class="mast-inner"><button class="round-icon" id="home-brand" aria-label="返回首页"><svg class="icon" aria-hidden="true"><use href="#i-car"></use></svg></button><div class="mast-title"><h1 id="vehicle-name">我的 MG7</h1><span>车境 · MG FUSION</span></div><button class="round-icon" id="demo-chip" type="button" aria-label="手动刷新车况"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg><span id="demo-chip-text" class="sr-only">手动刷新</span></button></div></header><main>
+    
+      <section id="dashboard" role="tabpanel" aria-labelledby="tab-dash" tabindex="0" hidden>
+      <div class="board">
+        <article id="hero" class="hero"><div class="vehicle-tags"><span class="tag tag-blue" id="powertrain">燃油</span><span class="tag tag-neutral" id="vehicle-health">未同步</span></div><div class="car-stage"><div class="car-glow"></div><img class="hero-art" src="mg7.png" alt="名爵 MG7 燃油车" width="1125" height="492"></div><p id="vehicle-model" class="vehicle-caption">MG7 · 燃油</p><span id="vehicle-index" hidden></span></article><p id="refresh-progress" role="status" hidden="hidden" class="refresh-progress"></p><div class="home-actions" aria-label="常用车控"><button class="home-action" data-home-action="lock" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></i><span>锁车</span></button><button class="home-action" data-home-action="unlock" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-unlock"></use></svg></i><span>解锁</span></button><button class="home-action" data-home-action="climate" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-snow"></use></svg></i><span>空调</span></button><button class="home-action" data-home-action="boot" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-boot"></use></svg></i><span>后备箱</span></button><button class="home-action" data-home-action="horn" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-horn"></use></svg></i><span>寻车</span></button></div><div class="energy-tiles"><article class="fuel-tile" id="levels"></article><article class="range-tile"><div class="tile-heading"><span>剩余续航</span><svg class="icon" aria-hidden="true"><use href="#i-car"></use></svg></div><div class="tile-number"><strong id="range">—</strong><small>km</small></div><div class="range-rule"></div><p id="range-note">尚未读取车辆</p></article></div><div class="status-grid"><article class="status-tile"><i><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></i><div><span>车锁状态</span><b id="lock">—</b></div></article><article class="status-tile"><i><svg class="icon" aria-hidden="true"><use href="#i-car"></use></svg></i><div><span>车门状态</span><b id="doors">—</b></div></article><article class="status-tile"><i><svg class="icon" aria-hidden="true"><use href="#i-window"></use></svg></i><div><span>车窗状态</span><b id="windows">—</b></div></article><article class="status-tile"><i><svg class="icon" aria-hidden="true"><use href="#i-temp"></use></svg></i><div><span>车内温度</span><b id="cabin">—</b></div></article><article class="status-tile"><i><svg class="icon" aria-hidden="true"><use href="#i-odometer"></use></svg></i><div><span>总里程</span><b id="mileage">—</b></div></article><article class="status-tile"><i><svg class="icon" aria-hidden="true"><use href="#i-snow"></use></svg></i><div><span>空调状态</span><b id="ac-readout">—</b></div></article></div><article class="card tires">
+          <div class="card-title"><span class="badge"><svg class="icon"><use href="#i-wheel"></use></svg></span><div><h2>四轮胎压</h2><p>单位 bar</p></div></div>
+          <div class="tire-map"><div class="tire-reads" id="tires"></div><svg class="top-car" viewbox="0 0 82 106" fill="none" aria-hidden="true"><path d="M34 9l7-6 7 6" stroke="#60786a" stroke-width="1.5"></path><rect x="12" y="26" width="12" height="20" rx="4"></rect><rect x="58" y="26" width="12" height="20" rx="4"></rect><rect x="12" y="72" width="12" height="20" rx="4"></rect><rect x="58" y="72" width="12" height="20" rx="4"></rect><path d="M22 34c0-12 6-17 19-17s19 5 19 17v52c0 10-7 15-19 15s-19-5-19-15z" fill="#e7ede1"></path><path d="M26 46l4-10c7-3 15-3 22 0l4 10-6 4H32zm3 34 5-4h14l5 4-3 9H32z" fill="#bed0bc"></path><path d="M28 52v21m26-21v21" stroke-dasharray="2 3"></path></svg></div>
+        </article>
+        <article class="card peek">
+          <div class="card-title"><span class="badge"><svg class="icon"><use href="#i-energy"></use></svg></span><div><h2>能耗速览</h2><p>两次快照的百公里均值</p></div></div>
+          <div id="peek-metrics" class="peek-metrics"></div>
+          <button class="jump" id="jump" type="button">查看能耗分析 <svg class="icon"><use href="#i-arrow"></use></svg></button>
+        </article>
+      <p class="sync-line" id="updated">尚未同步 · 点击右上角刷新</p><p class="vehicle-caption">车辆示意图 · 数据以车辆上报为准</p></div>
+    </section>
+    <section id="control" role="tabpanel" aria-labelledby="tab-control" tabindex="0" hidden>
+      <div class="page-heading"><h2>车辆控制</h2><p>所有操作以车辆回执为准</p></div><article class="card">
+        <div class="card-title"><span class="badge"><svg class="icon"><use href="#i-lock"></use></svg></span><div><h2>快捷控制</h2><p id="quick-state">登录后可下发</p></div></div>
+        <div class="quick-grid">
+          <button class="quick" id="q-lock" type="button"><svg class="icon"><use href="#i-lock"></use></svg><span>锁车</span></button>
+          <button class="quick" id="q-unlock" type="button"><svg class="icon"><use href="#i-unlock"></use></svg><span>解锁</span></button>
+          <button class="quick" id="q-window-open" type="button"><svg class="icon"><use href="#i-door"></use></svg><span>开窗</span></button>
+          <button class="quick" id="q-window-close" type="button"><svg class="icon"><use href="#i-door"></use></svg><span>关窗</span></button>
+          <button class="quick" id="q-boot" type="button"><svg class="icon"><use href="#i-boot"></use></svg><span>后备箱</span></button>
+          <button class="quick" id="q-horn" type="button"><svg class="icon"><use href="#i-horn"></use></svg><span>鸣笛</span></button>
+        </div>
+        <p class="explain">指令经 MG 接口下发，以车辆回执为准。</p>
+      </article>
+
+      <article class="card">
+        <div class="card-title"><span class="badge"><svg class="icon"><use href="#i-energy"></use></svg></span><div><h2>空调</h2><p id="ac-state">未连接车辆</p></div></div>
+        <div class="switch-list">
+          <label class="switch"><span>空调开关</span><input id="ac-power" type="checkbox" disabled><i></i></label>
+          <label class="switch"><span>制冷</span><input id="ac-cool" type="checkbox" disabled><i></i></label>
+          <label class="switch"><span>制热</span><input id="ac-heat" type="checkbox" disabled><i></i></label>
+        </div>
+        <div class="temp-row">
+          <span>本机预设温度</span>
+          <div class="stepper">
+            <button id="ac-minus" type="button" aria-label="降低温度" disabled>−</button>
+            <b id="ac-temp">22°</b>
+            <button id="ac-plus" type="button" aria-label="升高温度" disabled>+</button>
+          </div>
+        </div>
+        <p class="explain" id="ac-note">登录并读到车辆 VIN 后可下发空调指令。</p>
+      </article>
+
+      <article class="card">
+        <div class="card-title"><span class="badge"><svg class="icon"><use href="#i-grid"></use></svg></span><div><h2>最近操作</h2><p>仅保存在本机</p></div></div>
+        <div id="op-log" class="op-log"><p class="empty">还没有操作记录</p></div>
+      </article>
+    </section>
+    <section id="keys" role="tabpanel" aria-labelledby="tab-keys" tabindex="0" hidden><div class="page-heading"><span>DIGITAL KEY</span><h2>蓝牙钥匙</h2><p>近车与离车设置</p></div><article class="card"><div class="card-title"><span class="badge"><svg class="icon"><use href="#i-key"></use></svg></span><div><h2>原生蓝牙</h2><p id="ble-state">读取系统蓝牙状态</p></div></div><p class="explain" id="ble-note">按需扫描附近设备；扫描和连接不代表钥匙认证。</p><div class="ble-toolbar"><button class="jump primary" id="ble-connect" type="button">扫描附近设备</button><button class="jump" id="ble-stop" type="button" disabled>停止扫描</button><button class="jump" id="ble-disconnect" type="button" disabled>断开</button></div><div id="ble-devices" class="native-devices" aria-live="polite"></div><button class="jump" id="ble-prepare" type="button" disabled>初始化协议传输</button><p id="ble-auth-status" class="explain">钥匙未认证：授权和认证流程尚未接通</p></article><article class="card"><div class="card-title"><span class="badge"><svg class="icon"><use href="#i-key"></use></svg></span><div><h2>数字钥匙授权</h2><p>本版本未实现完整的 MGControl 数字钥匙</p></div></div><p class="explain">扫描、连接与协议就绪不等于钥匙认证。完整流程还需要本车、本账号与本机绑定的合法钥匙材料、服务端时间签名以及车辆回执。</p><div class="switch-list"><label class="switch"><span>近车自动解锁</span><input id="ble-passive" type="checkbox" disabled><i></i></label><label class="switch"><span>离车自动闭锁</span><input id="ble-leave" type="checkbox" disabled><i></i></label></div><button id="ble-open-mgcontrol" class="jump" type="button">打开 MGControl 钥匙页面</button><button id="ble-settings" class="jump" type="button">系统蓝牙权限设置</button></article></section><section id="location" role="tabpanel" aria-labelledby="tab-location" tabindex="0" hidden><div class="page-heading"><span>LOCATION</span><h2>车辆位置</h2><p>显示车辆最近一次上报的位置</p></div><div class="map-placeholder"><svg class="icon" aria-hidden="true"><use href="#i-location"></use></svg><span>等待车辆位置</span><small>同步后可在地图中查看</small></div><article class="card">
+        <div class="card-title"><span class="badge"><svg class="icon"><use href="#i-car"></use></svg></span><div><h2>车辆位置</h2><p id="loc-state">尚未获取</p></div></div>
+        <p class="loc-address" id="loc-address">—</p>
+        <div class="loc-row"><span id="loc-coord">—</span><button class="jump loc-refresh" id="loc-refresh" type="button">刷新位置</button></div>
+      </article>
+
+      <a id="open-map" class="jump primary" hidden>在地图中打开</a></section><section id="mine" role="tabpanel" aria-labelledby="tab-mine" tabindex="0" hidden>
+      <div class="page-heading"><h2>我的</h2><p>账号登录与通知管理</p></div><div id="account">
+      <article class="card auth-card">
+        <div class="card-title"><span class="badge"><svg class="icon"><use href="#i-lock"></use></svg></span><div><h2>主账号短信登录</h2><p>登录或更新主账号凭证 · 蓝牙身份与离线数据不受影响</p></div></div>
+        <form id="auth-form" novalidate>
+          <div id="base-tools" hidden>
+            <input id="auth-base" type="url" inputmode="url" autocomplete="url" placeholder="https://mp.ebanma.com">
+          </div>
+          <label for="auth-phone">主账号手机号</label>
+          <input id="auth-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="输入与车机绑定的手机号">
+          <div id="captcha-tools" hidden>
+            <input id="auth-captcha" type="text" autocomplete="off">
+            <button id="auth-captcha-open" class="jump" type="button">过人机验证</button>
+          </div>
+          <div id="captcha-host" class="captcha-host" hidden>
+            <div id="captcha-slot"></div>
+            <button id="captcha-close" class="jump" type="button">关闭</button>
+          </div>
+          <button id="auth-send" class="jump auth-primary" type="button">发送验证码</button>
+          <p class="explain">点击发送后会自动弹出人机验证，滑动通过即发送短信。</p>
+          <label for="auth-code">验证码</label>
+          <input id="auth-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="输入短信验证码" disabled>
+          <button id="auth-verify" class="jump auth-primary" type="submit" disabled>登录并连接</button>
+        </form>
+        <div id="auth-session" hidden>
+          <p class="auth-state"><strong>已通过 MG 账号登录</strong><span id="auth-subject"></span></p>
+          <button id="auth-signout" class="jump" type="button">退出登录</button>
+        </div>
+        <p class="explain auth-policy">令牌只保存在本机；短信与验证码由 MG 官方接口校验，本应用不代存。</p>
+        <p id="auth-message" class="auth-message" role="status"></p>
+      </article>
+      </div>
+    <article class="card">
+        <div class="card-title"><span class="badge"><svg class="icon"><use href="#i-grid"></use></svg></span><div><h2>通知</h2><p>车控结果与异常提醒</p></div></div>
+        <div class="switch-list">
+          <label class="switch"><span>车控结果通知</span><input id="notify-result" type="checkbox" checked><i></i></label>
+          <label class="switch"><span>异常提醒</span><input id="notify-alert" type="checkbox" checked><i></i></label>
+        </div>
+        <div id="notice-list" class="op-log"><p class="empty">暂无通知</p></div>
+      </article>
+
+      <article class="card" id="read-diagnostics"><div class="card-title"><span class="badge"><svg class="icon"><use href="#i-sliders"></use></svg></span><div><h2>读取诊断</h2><p>版本 0.4.0 蓝牙测试版 · 仅记录字段结构与读取结果</p></div></div><p id="diag-count" class="explain">尚无读取记录</p><div class="diag-actions"><button type="button" class="jump" id="diag-share">分享诊断</button><button type="button" class="jump" id="diag-copy">复制</button><button type="button" class="jump" id="diag-clear">清空</button></div><textarea id="diag-export" class="diag-export" readonly hidden aria-label="脱敏诊断内容"></textarea><p class="explain">账号令牌、手机号、验证码、VIN 和位置值均省略。读取诊断不会发送车辆控制指令。</p></article><details id="energy" class="energy-details">
+      <summary><svg class="icon" aria-hidden="true"><use href="#i-energy"></use></svg><span>能耗分析</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></summary><div class="energy-lead"><div><p class="hero-kicker"><span></span> SAMPLE / ENERGY</p><h2>能耗分析</h2><p id="energy-car"></p></div><span class="tag-dark">只读样本</span></div>
+      <div class="energy-board">
+        <article class="card"><div class="card-title"><span class="badge"><svg class="icon"><use href="#i-energy"></use></svg></span><div><h3>区间能耗</h3><p id="distance"></p></div></div><div class="metrics" id="metrics"></div><p class="explain">按两次里程与电量或油量的变化估算，不代表真实驾驶表现。</p></article>
+        <article class="card"><div class="card-title"><span class="badge"><svg class="icon"><use href="#i-grid"></use></svg></span><div><h3>快照对比</h3><p>两个采样点，不是连续历史趋势</p></div></div><div id="snapshots" class="snapshots"></div></article>
+      </div>
+    </details>
+    </section>
+    
+  
+  <nav class="dock" role="tablist" aria-label="主导航"><button class="dock-item" id="tab-dash" role="tab" aria-selected="true" aria-controls="dashboard" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg></i><span>首页</span></button><button class="dock-item" id="tab-control" role="tab" aria-selected="false" aria-controls="control" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg></i><span>车控</span></button><button class="dock-item" id="tab-keys" role="tab" aria-selected="false" aria-controls="keys" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg></i><span>钥匙</span></button><button class="dock-item" id="tab-location" role="tab" aria-selected="false" aria-controls="location" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-location"></use></svg></i><span>位置</span></button><button class="dock-item" id="tab-mine" role="tab" aria-selected="false" aria-controls="mine" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg></i><span>我的</span></button></nav></main></body>
+</html>
