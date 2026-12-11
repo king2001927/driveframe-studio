@@ -18,6 +18,7 @@ MODULES = [
     "src/log.js",
     "src/model.js",
     "src/net/token.js",
+    "src/net/mgsign.js",
     "src/net/client.js",
     "src/net/auth.js",
     "src/app.js",

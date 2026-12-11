@@ -53,7 +53,7 @@ export function createClient({ baseUrl, token, fetchImpl, timeout = 8000, retrie
   const doFetch = fetchImpl ?? (hasNativeBridge() ? nativeFetch : (...args) => fetch(...args));
   const emit = typeof onEvent === 'function' ? onEvent : () => {};
 
-  async function once(path, { method = 'GET', body, signal } = {}) {
+  async function once(path, { method = 'GET', body, form, headers: extraHeaders, signal } = {}) {
     if (!root) throw new NetError('未填写服务地址', { code: 'NO_BASE' });
     const started = Date.now();
     const base = { method, path, hasToken: Boolean(token) };
@@ -64,12 +64,24 @@ export function createClient({ baseUrl, token, fetchImpl, timeout = 8000, retrie
     if (signal) signal.addEventListener('abort', relay, { once: true });
     try {
       const headers = { Accept: 'application/json' };
-      if (body !== undefined) headers['Content-Type'] = 'application/json';
+      let payload;
+      if (form !== undefined) {
+        payload = new URLSearchParams();
+        Object.entries(form).forEach(([key, value]) => {
+          if (value !== undefined && value !== null) payload.append(key, String(value));
+        });
+        payload = payload.toString();
+        headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
+      } else if (body !== undefined) {
+        payload = JSON.stringify(body);
+        headers['Content-Type'] = 'application/json';
+      }
       if (token) headers.Authorization = `Bearer ${token}`;
+      if (extraHeaders) Object.assign(headers, extraHeaders);
       const response = await doFetch(`${root}${path}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: payload,
         signal: controller.signal,
       });
       const text = await response.text();

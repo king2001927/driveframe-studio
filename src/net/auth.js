@@ -1,4 +1,22 @@
 import { createClient } from './client.js';
+import { mgHeaders, MG_APP_TYPE } from './mgsign.js';
+
+export const MG_BASE = 'https://mp.ebanma.com';
+export const MG_APP_VERSION = '0.91.12';
+
+// 公开安装包内随包的登录参数（MGControl-Login-Configuration.json）
+export const MG_DEFAULT_CONFIG = {
+  appType: MG_APP_TYPE,
+  accountSigningKey: '7348a8950be64ed280e88ce9',
+  captchaID: 'b4800c43901c4113856a95938560ae0a',
+};
+
+export const MG_PATHS = {
+  sendCode: '/app-mp/uais/1.1/graphicVerificationV2',
+  login: '/app-mp/uais/1.0/quickLoginByVcodeV2',
+  registerDevice: '/app-mp/user/1.0/registDeviceIdV2',
+  vehicles: '/app-mp/user/1.0/findSimpleBoundVehicleList',
+};
 
 export function normalizePhone(raw) {
   let digits = String(raw ?? '').replace(/\D/g, '');
@@ -14,22 +32,84 @@ export function normalizeCode(raw) {
   return digits;
 }
 
-export function createAuth({ baseUrl, fetchImpl, timeout = 8000, onEvent } = {}) {
-  const client = createClient({ baseUrl, fetchImpl, timeout, retries: 0, onEvent });
+export function createDeviceId(existing) {
+  if (existing && /^[A-Za-z0-9._-]{8,64}$/.test(existing)) return existing;
+  const bytes = new Uint8Array(16);
+  const cryptoObj = globalThis.crypto;
+  if (cryptoObj?.getRandomValues) cryptoObj.getRandomValues(bytes);
+  else for (let i = 0; i < 16; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  return [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+// MGControl 的 13 个登录字段。顺序即序列化顺序，签名时原样参与。
+export function loginFields({ phone, vcode, sid = '', deviceId, phoneName = 'iPhone', appVersion = MG_APP_VERSION, appType = MG_APP_TYPE }) {
   return {
-    async sendCode(phone) {
-      const body = { phone: normalizePhone(phone), appType: '[appType]', sid: '' };
-      const payload = await client.request('/api/v1/auth/sms/send', { method: 'POST', body });
+    uuid: deviceId,
+    mobile_type: 'iOS',
+    phone,
+    mobile_brand: 'Apple',
+    app_version: appVersion,
+    deviceId,
+    phoneName,
+    vcode,
+    appType,
+    sid,
+    platformType: 'iOS',
+    brandCode: '2',
+    os_version: '18.5',
+  };
+}
+
+export function sendCodeFields({ phone, validation = '', captchaID }) {
+  return {
+    mobilePhone: phone,
+    NECaptchaValidate: validation,
+    captchaId: captchaID,
+    brandCode: '2',
+  };
+}
+
+export function createAuth({ baseUrl = MG_BASE, fetchImpl, timeout = 12000, onEvent, config = MG_DEFAULT_CONFIG } = {}) {
+  const client = createClient({ baseUrl, fetchImpl, timeout, retries: 0, onEvent });
+
+  function signedCall(path, fields, { token } = {}) {
+    const dataJSON = JSON.stringify(fields);
+    const headers = mgHeaders({ signedPath: path, dataJSON, signingKey: config.accountSigningKey, appType: config.appType });
+    if (token) headers.token = token;
+    return client.request(path, { method: 'POST', form: fields, headers });
+  }
+
+  return {
+    config,
+    paths: MG_PATHS,
+    async sendCode({ phone, validation = '' }) {
+      const payload = await signedCall(MG_PATHS.sendCode, sendCodeFields({ phone: normalizePhone(phone), validation, captchaID: config.captchaID }));
       const data = payload?.data ?? payload ?? {};
-      return { sid: data.sid ?? null, expiresIn: Number(data.expiresIn) || 60 };
+      return { ok: payload?.code === 0 || payload?.code === '0', raw: payload, sid: data.sid ?? null };
     },
-    async verify({ phone, vcode, sid }) {
-      const body = { phone: normalizePhone(phone), vcode: normalizeCode(vcode), sid: sid || '' };
-      const payload = await client.request('/api/v1/auth/sms/verify', { method: 'POST', body });
+    async verify({ phone, vcode, sid = '', deviceId }) {
+      const fields = loginFields({ phone: normalizePhone(phone), vcode: normalizeCode(vcode), sid, deviceId });
+      const payload = await signedCall(MG_PATHS.login, fields);
       const data = payload?.data ?? payload ?? {};
       const token = data.token ?? payload?.token;
       if (!token) throw new Error('登录返回里没有令牌字段');
-      return { token, expiresAt: data.expiresAt ?? null };
+      return { token, raw: payload, fields };
+    },
+    async registerDevice({ token, deviceId, phoneName = 'iPhone' }) {
+      const payload = await signedCall(MG_PATHS.registerDevice, {
+        deviceId,
+        mobile_type: 'iOS',
+        phoneName,
+        appType: config.appType,
+        platformType: 'iOS',
+      }, { token });
+      return payload;
+    },
+    async vehicles({ token }) {
+      const payload = await signedCall(MG_PATHS.vehicles, { appType: config.appType, platformType: 'iOS' }, { token });
+      const data = payload?.data ?? payload ?? {};
+      const list = data.list ?? data.vehicles ?? data.rows ?? [];
+      return Array.isArray(list) ? list : [];
     },
   };
 }

@@ -1,7 +1,7 @@
 import { ACCENTS, ACCENT_NAMES, CARD_CATALOG, SHORTCUT_CATALOG, createDefaultDesign, normalizeDesign, moveItem } from './model.js';
 import { createClient, NetError } from './net/client.js';
 import { createTokenStore, sanitizeToken, maskToken, validateToken } from './net/token.js';
-import { createAuth, normalizePhone, normalizeCode } from './net/auth.js';
+import { createAuth, normalizePhone, normalizeCode, createDeviceId, MG_BASE, MG_PATHS } from './net/auth.js';
 import { describeCode } from './net/errors.js';
 import { createLogger, maskPhone } from './log.js';
 
@@ -10,11 +10,15 @@ const log = createLogger({ storage: localStorage, version: '0.3.0' });
 const STORAGE_KEY = 'driveframe.studio.design.v1';
 const BASE_KEY = 'driveframe.studio.base.v1';
 const tokenStore = createTokenStore(localStorage);
-let baseUrl = localStorage.getItem(BASE_KEY) || '';
+let baseUrl = localStorage.getItem(BASE_KEY) || MG_BASE;
+const DEVICE_KEY = 'driveframe.device.v1';
+let deviceId = createDeviceId(localStorage.getItem(DEVICE_KEY));
+try { localStorage.setItem(DEVICE_KEY, deviceId); } catch {}
 let session = { state: 'idle', message: '未验证', vehicle: null, syncedAt: null };
 let liveStatus = null;
 let authMode = 'token';
 let smsPhone = '';
+let smsValidation = '';
 let smsCountdown = 0;
 let smsTimer = null;
 let logFilter = null;
@@ -325,6 +329,7 @@ async function sendSmsCode() {
   let phone;
   try { phone = normalizePhone($('#sms-phone')?.value || ''); }
   catch (error) { log.warn('auth.phone-invalid', { reason: error.message }); showToast(error.message); return; }
+  smsValidation = ($('#sms-validation')?.value || '').trim();
   baseUrl = base;
   if (base) localStorage.setItem(BASE_KEY, base); else localStorage.removeItem(BASE_KEY);
   smsPhone = phone;
@@ -332,11 +337,11 @@ async function sendSmsCode() {
   const button = $('#sms-send');
   if (button) { button.disabled = true; button.textContent = '发送中…'; }
   try {
-    const result = await createAuth({ baseUrl: base, onEvent: logNetEvent }).sendCode(phone);
-    log.info('auth.send-code.ok', { sid: result.sid, expiresIn: result.expiresIn });
-    session = { ...session, message: `验证码已发送，${result.expiresIn} 秒内有效${result.sid ? ` · sid ${result.sid}` : ''}` };
+    const result = await createAuth({ baseUrl: base, onEvent: logNetEvent }).sendCode({ phone, validation: smsValidation });
+    log.info('auth.send-code.ok', { path: MG_PATHS.sendCode, sid: result.sid });
+    session = { ...session, message: `验证码已发送到 ${phone.replace(/^(\d{3})\d{4}/, '$1****')}${smsValidation ? '' : ' · 未填人机验证 token'}` };
     refreshAuthViews();
-    startCountdown(result.expiresIn);
+    startCountdown(60);
     showToast('验证码已发送');
   } catch (error) {
     smsCountdown = 0;
@@ -361,11 +366,21 @@ async function smsLogin() {
   const button = $('#sms-login');
   if (button) { button.disabled = true; button.textContent = '登录中…'; }
   try {
-    const result = await createAuth({ baseUrl: base, onEvent: logNetEvent }).verify({ phone, vcode: code, sid: null });
+    const auth = createAuth({ baseUrl: base, onEvent: logNetEvent });
+    const result = await auth.verify({ phone, vcode: code, deviceId });
     tokenStore.save(result.token);
-    log.info('auth.sms-login.ok', { token: result.token });
-    await verifyToken({ base, token: result.token });
-    showToast('短信登录成功，已拉取车况');
+    log.info('auth.sms-login.ok', { path: MG_PATHS.login, token: result.token });
+    let cars = [];
+    try { cars = await auth.vehicles({ token: result.token }); }
+    catch (error) { log.warn('auth.vehicles-failed', { code: error.code ?? 'MG', reason: error.message }); }
+    session = {
+      state: 'connected',
+      message: `已登录 · 绑定车辆 ${cars.length} 台${cars[0]?.vin ? ` · ${cars[0].vin}` : ''}${cars.length ? '' : ' · 车况需下一次请求刷新'}`,
+      vehicle: cars[0] || null,
+      syncedAt: new Date().toISOString(),
+    };
+    renderAll();
+    showToast(cars.length ? `短信登录成功，读到 ${cars.length} 台车` : '短信登录成功');
   } catch (error) {
     log.error('auth.sms-login.failed', { code: error.code ?? 'SMS', reason: error.message, status: error?.status ?? 0 });
     session = { state: 'failed', message: `[${error.code ?? 'SMS'}] ${error.message}`, vehicle: null, syncedAt: null };
@@ -567,7 +582,7 @@ const storedToken = tokenStore.read();
 if (storedToken) {
   session = { state: 'idle', message: `已保存 ${maskToken(storedToken.token)}，点「校验并登录」连接`, vehicle: null, syncedAt: null };
 }
-if (!baseUrl) baseUrl = 'http://127.0.0.1:8799';
+if (!baseUrl) baseUrl = MG_BASE;
 
 renderAll();
 
@@ -584,7 +599,7 @@ function accountPanelHTML() {
 
   const baseBlock = `
     <label class="field-label" for="auth-base">服务地址</label>
-    <input id="auth-base" class="text-field" type="url" value="${escapeHTML(baseUrl)}" placeholder="http://127.0.0.1:8799" spellcheck="false">`;
+    <input id="auth-base" class="text-field" type="url" value="${escapeHTML(baseUrl)}" placeholder="https://mp.ebanma.com" spellcheck="false">`;
 
   const tokenBlock = `
     <label class="field-label" for="auth-token">访问令牌</label>
@@ -597,6 +612,9 @@ function accountPanelHTML() {
   const smsBlock = `
     <label class="field-label" for="sms-phone">手机号</label>
     <input id="sms-phone" class="text-field" type="tel" inputmode="numeric" maxlength="13" value="${escapeHTML(smsPhone)}" placeholder="11 位手机号" autocomplete="tel">
+    <div class="sms-gap"></div>
+    <label class="field-label" for="sms-validation">人机验证 token（易盾）</label>
+    <input id="sms-validation" class="text-field" type="text" autocomplete="off" placeholder="NECaptchaValidate，可选" value="${escapeHTML(smsValidation)}">
     <div class="sms-gap"></div>
     <label class="field-label" for="sms-code">验证码</label>
     <div class="sms-row">

@@ -44,7 +44,23 @@ python3 mock/server.py 8799
 
 校验失败不会清掉已保存的令牌，画布回落到演示数据；令牌失效与权限不足分开展示。
 
-### 方式二：短信登录
+### 方式二：短信登录（MGControl 线路）
+
+服务地址默认为 `https://mp.ebanma.com`，走 MGControl 0.91.12 随包的登录参数与签名规则：
+
+| 步骤 | 接口 |
+|---|---|
+| 发码 | `POST /app-mp/uais/1.1/graphicVerificationV2` |
+| 登录 | `POST /app-mp/uais/1.0/quickLoginByVcodeV2` |
+| 注册设备 | `POST /app-mp/user/1.0/registDeviceIdV2` |
+| 车辆列表 | `POST /app-mp/user/1.0/findSimpleBoundVehicleList` |
+
+签名 = `base64url(HMAC-SHA256(key=signingKey, msg=sorted([appType,timestamp,signedPath,dataJSON,signingKey]).join("")))`，
+`appType = mgapp`，`timestamp` 为 13 位毫秒，`signedPath` 为完整 `/app-mp/...` 路径；
+请求头为 `appType` / `timestamp` / `signedPath` / `signature`，登录后附带 `token`。
+发码字段：`mobilePhone` / `NECaptchaValidate` / `captchaId` / `brandCode=2`；人机验证 token 从易盾拿到后粘进「人机验证 token」框。
+
+### 方式二（旧）：自建后端短信登录
 
 1. 填服务地址与手机号（支持 `+86`、空格、短横线，统一归一成 11 位）
 2. 「发送验证码」→ `POST /api/v1/auth/sms/send`，成功后按钮进入 60 秒倒计时
