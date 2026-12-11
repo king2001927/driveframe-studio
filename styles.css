@@ -818,3 +818,36 @@ body.is-night .captcha-host{background:#1b2620;border-color:var(--line)}
 @media(max-width:1180px){
   .studio-grid-solo{grid-template-columns:minmax(320px,1fr)}
 }
+
+/* ---------- 面板设置折叠 ---------- */
+.editor-panel .panel-heading{gap:8px}
+.panel-toggle{
+  flex:1;min-width:0;display:flex;align-items:center;gap:9px;
+  padding:2px 4px;border:0;border-radius:10px;background:transparent;text-align:left;
+}
+.panel-toggle:hover{background:#f2f5e6}
+.toggle-copy{display:grid;gap:3px;min-width:0}
+.toggle-copy .eyebrow{display:block}
+.toggle-title{font-size:17px;font-weight:760;letter-spacing:-.01em;color:var(--ink)}
+.toggle-hint{margin-left:auto;color:var(--muted);font-size:9.5px;white-space:nowrap}
+.toggle-chevron{display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#eef2e2;color:#3c5a45;font-size:12px;transition:transform .2s ease}
+.editor-panel.is-open .toggle-chevron{transform:rotate(180deg)}
+.editor-panel.is-open .toggle-hint{color:#3f6748}
+.editor-body[hidden]{display:none}
+.editor-body{padding-top:6px}
+.editor-panel.is-open{padding-bottom:14px}
+body.is-night .panel-toggle:hover{background:#202c25}
+body.is-night .toggle-chevron{background:#243128;color:var(--accent)}
+
+/* ---------- 数据源标识与空态 ---------- */
+.preview-source{padding:2px 7px;border-radius:99px;font-size:7px;font-weight:720;letter-spacing:.02em}
+.preview-source.is-live{background:rgba(104,136,65,.14);border:1px solid rgba(104,136,65,.4);color:#3f6748}
+.preview-source.is-demo{background:rgba(151,112,53,.12);border:1px solid rgba(151,112,53,.35);color:#8a6231}
+.card-empty{margin:2px 0 0;color:#8b968c;font-size:7px;text-align:center}
+body.is-night .preview-source.is-live{background:rgba(228,243,158,.12);border-color:rgba(228,243,158,.35);color:var(--accent)}
+body.is-night .preview-source.is-demo{background:rgba(151,112,53,.18);border-color:rgba(151,112,53,.5);color:#d6b487}
+
+/* ---------- 车控页单栏（摘要已移除） ---------- */
+.studio-grid-solo{grid-template-columns:minmax(0,1fr)}
+.studio-grid-solo .preview-workspace{max-width:760px;margin:0 auto;width:100%}
+@media(max-width:1180px){.studio-grid-solo{grid-template-columns:minmax(0,1fr)}}

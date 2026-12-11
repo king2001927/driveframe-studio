@@ -5,7 +5,7 @@ import { createAuth, normalizePhone, normalizeCode, createDeviceId, MG_BASE, MG_
 import { describeCode } from './net/errors.js';
 import { createLogger, maskPhone } from './log.js';
 
-const log = createLogger({ storage: localStorage, version: '0.9.0' });
+const log = createLogger({ storage: localStorage, version: '1.0.0' });
 
 const STORAGE_KEY = 'driveframe.studio.design.v1';
 const BASE_KEY = 'driveframe.studio.base.v1';
@@ -49,22 +49,31 @@ function escapeHTML(value) {
 }
 function liveData() {
   const live = liveStatus;
+  const demo = !live;
+  // 有真实车况时不再用演示值兜底：拿不到的字段就是 null，界面显示破折号
   return {
-    fuel: live?.fuel ?? 63,
-    range: live?.range ?? 426,
-    consumption: live?.consumption ?? 9.6,
-    coolant: live?.coolant ?? 88,
-    oil: live?.oil ?? 72,
+    demo,
+    fuel: demo ? 63 : (live.fuel ?? null),
+    range: demo ? 426 : (live.range ?? null),
+    consumption: demo ? 9.6 : (live.consumption ?? null),
+    coolant: demo ? 88 : (live.coolant ?? null),
+    oil: demo ? 72 : (live.oil ?? null),
     tank: live?.tank ?? 65,
-    locked: live ? Boolean(live.locked) : !window.demoLocked,
-    doors: live?.doors ?? true,
-    tyres: live?.tyres ?? [2.3, 2.4, 2.3, 2.4],
-    mileage: live?.mileage ?? 16318,
+    locked: demo ? !window.demoLocked : (typeof live.locked === 'boolean' ? live.locked : null),
+    doors: demo ? true : (typeof live.doors === 'boolean' ? live.doors : null),
+    tyres: demo ? [2.3, 2.4, 2.3, 2.4] : (Array.isArray(live.tyres) && live.tyres.length === 4 ? live.tyres : null),
+    mileage: demo ? 16318 : (live.mileage ?? null),
     name: live?.vehicle?.name || design.profile.name,
     plate: live?.vehicle?.plate || design.profile.plate,
     synced: live?.syncedAt ? new Date(live.syncedAt) : null,
   };
 }
+
+function showValue(value, unit = '') {
+  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  return `${value}${unit}`;
+}
+
 function syncTimeLabel() {
   const sync = liveData().synced;
   if (!sync || Number.isNaN(sync.getTime())) return '09:38';
@@ -176,19 +185,42 @@ function cardMarkup(item, index) {
   const wide = item.id === 'tyres' || item.id === 'status';
 
   if (item.id === 'tyres') {
-    const values = live.tyres.map(value => Number(value) || 2.4);
+    if (!Array.isArray(live.tyres)) {
+      return `<article class="preview-card is-wide tyres-card"><div class="card-head"><span class="card-glyph">${card.icon}</span><span>${card.name}</span><b>—</b></div><p class="card-empty">车辆未上报胎压</p></article>`;
+    }
+    const values = live.tyres.map(value => Number(value) || 0);
     const min = Math.min(...values);
     const max = Math.max(...values);
     return `<article class="preview-card is-wide tyres-card"><div class="card-head"><span class="card-glyph">${card.icon}</span><span>${card.name}</span><b>${min.toFixed(1)}–${max.toFixed(1)} bar</b></div>${tyreMapMarkup(values)}</article>`;
   }
   if (item.id === 'status') {
-    return `<article class="preview-card is-wide status-card"><div class="card-head"><span class="card-glyph">${card.icon}</span><span>${card.name}</span></div><div class="state-grid"><div><small>中控锁</small><b>${live.locked ? '已锁定' : '已解锁'}</b></div><div><small>车门</small><b>${live.doors ? '已关闭' : '未关闭'}</b></div><div><small>机油寿命</small><b>${live.oil}%</b></div><div><small>总里程</small><b>${live.mileage.toLocaleString('en-US')}</b></div></div></article>`;
+    const lockText = live.locked === null ? '—' : live.locked ? '已锁定' : '已解锁';
+    const doorText = live.doors === null ? '—' : live.doors ? '已关闭' : '未关闭';
+    const oilText = live.oil === null ? '—' : `${live.oil}%`;
+    const mileText = live.mileage === null ? '—' : live.mileage.toLocaleString('en-US');
+    return `<article class="preview-card is-wide status-card"><div class="card-head"><span class="card-glyph">${card.icon}</span><span>${card.name}</span></div><div class="state-grid"><div><small>中控锁</small><b>${lockText}</b></div><div><small>车门</small><b>${doorText}</b></div><div><small>机油寿命</small><b>${oilText}</b></div><div><small>总里程</small><b>${mileText}</b></div></div></article>`;
   }
 
+  const fuelValue = live.fuel === null ? null : live.fuel;
   const meta = {
-    fuel: { value: `${live.fuel}%`, detail: `${(live.fuel / 100 * live.tank).toFixed(1)} L / ${live.tank} L`, track: live.fuel, kind: 'fuel' },
-    coolant: { value: `${Math.round(live.coolant)}°`, detail: '正常工作区间', track: Math.min(100, ((live.coolant - 40) / 80) * 100), kind: 'cool' },
-    trip: { value: '18.6 km', detail: `平均油耗 ${live.consumption} L/100km`, track: null, kind: 'trip' },
+    fuel: {
+      value: showValue(fuelValue, '%'),
+      detail: fuelValue === null ? '车辆未上报油量' : `${(fuelValue / 100 * live.tank).toFixed(1)} L / ${live.tank} L`,
+      track: fuelValue,
+      kind: 'fuel',
+    },
+    coolant: {
+      value: live.coolant === null ? '—' : `${Math.round(live.coolant)}°`,
+      detail: live.coolant === null ? '车辆未上报水温' : '正常工作区间',
+      track: live.coolant === null ? null : Math.min(100, ((live.coolant - 40) / 80) * 100),
+      kind: 'cool',
+    },
+    trip: {
+      value: live.mileage === null ? '—' : `${(live.mileage % 1000).toFixed(1)} km`,
+      detail: live.consumption === null ? '平均油耗 —' : `平均油耗 ${live.consumption} L/100km`,
+      track: null,
+      kind: 'trip',
+    },
   }[item.id] ?? { value: card.value, detail: card.detail, track: null, kind: 'plain' };
 
   const track = meta.track === null ? '' : `<div class="track" data-kind="${meta.kind}"><i style="width:${Math.max(2, Math.min(100, meta.track)).toFixed(1)}%"></i></div>`;
@@ -205,7 +237,7 @@ function renderPreview() {
   const live = liveData();
   const visibleCards = design.cards.filter(item => item.visible);
   const visibleShortcuts = design.shortcuts.filter(item => item.visible);
-  const fuelLiters = (live.fuel / 100 * live.tank).toFixed(1);
+  const fuelLiters = live.fuel === null ? '—' : `${(live.fuel / 100 * live.tank).toFixed(1)} L`;
   preview.innerHTML = `
     <div class="device-frame">
       <div class="device-screen">
@@ -214,26 +246,28 @@ function renderPreview() {
         <div class="car-heading"><div><h3>${escapeHTML(live.name || '我的座驾')}</h3><p>${escapeHTML(design.profile.subtitle || '添加车型描述')}</p></div>${live.plate ? `<span class="plate-mini">${escapeHTML(live.plate)}</span>` : ''}</div>
         <section class="hero-card">
           <div class="hero-upper">
-            <div><div class="hero-label">剩余续航</div><div class="hero-number">${live.range}<small>km</small></div></div>
-            <div class="hero-fuel"><span>油量</span><b>${live.fuel}<small>%</small></b></div>
+            <div><div class="hero-label">剩余续航</div><div class="hero-number">${live.range === null ? '—' : live.range}<small>${live.range === null ? '' : 'km'}</small></div></div>
+            <div class="hero-fuel"><span>油量</span><b>${live.fuel === null ? '—' : live.fuel}<small>${live.fuel === null ? '' : '%'}</small></b></div>
           </div>
-          <div class="track hero-track" data-kind="fuel"><i style="width:${Math.max(2, Math.min(100, live.fuel))}%"></i></div>
-          <div class="hero-bottom"><span>汽油 95# · <strong>${fuelLiters} L</strong></span><span>平均油耗 <strong>${live.consumption}</strong></span></div>
+          <div class="track hero-track" data-kind="fuel"><i style="width:${live.fuel === null ? 0 : Math.max(2, Math.min(100, live.fuel))}%"></i></div>
+          <div class="hero-bottom"><span>汽油 95# · <strong>${fuelLiters}</strong></span><span>平均油耗 <strong>${live.consumption === null ? '—' : live.consumption}</strong></span></div>
         </section>
         <div class="cards-grid">${visibleCards.map(cardMarkup).join('') || '<div class="empty-preview">还没有显示的卡片</div>'}</div>
         ${visibleShortcuts.length ? `<div class="shortcut-strip">${visibleShortcuts.map(shortcutMarkup).join('')}</div>` : ''}
-        <div class="preview-footer"><span><i class="dot"></i>最近同步 · ${syncTimeLabel()}</span><span>${liveStatus ? '令牌已连接' : '离线演示'}</span></div>
+        <div class="preview-footer"><span><i class="dot"></i>最近同步 · ${syncTimeLabel()}</span><span>${live.demo ? '离线演示' : 'MG 实时'}</span></div>
       </div>
     </div>
     <div class="widget-frame" aria-label="小组件预览">
       <div class="widget-header"><span class="widget-vehicle">${escapeHTML(live.name || '我的座驾')}</span><span class="widget-chip">${liveStatus ? '● 实时' : '● 演示'}</span></div>
-      <div class="widget-main"><div class="widget-ring"><b>${live.fuel}</b><small>%</small></div><div class="widget-stats"><div class="widget-stat"><span>剩余续航</span><b>${live.range} km</b></div><div class="widget-stat"><span>平均油耗</span><b>${live.consumption} L/100</b></div><div class="widget-stat"><span>车辆状态</span><b>${live.locked ? '已锁定' : '已解锁'}</b></div></div></div>
+      <div class="widget-main"><div class="widget-ring"><b>${live.fuel === null ? '—' : live.fuel}</b><small>${live.fuel === null ? '' : '%'}</small></div><div class="widget-stats"><div class="widget-stat"><span>剩余续航</span><b>${live.range === null ? '—' : `${live.range} km`}</b></div><div class="widget-stat"><span>平均油耗</span><b>${live.consumption === null ? '—' : `${live.consumption} L/100`}</b></div><div class="widget-stat"><span>车辆状态</span><b>${live.locked === null ? '—' : live.locked ? '已锁定' : '已解锁'}</b></div></div></div>
       <div class="widget-footer"><span>最近同步 ${syncTimeLabel()}</span><span>${liveStatus ? '令牌已连接' : '仅演示预览'}</span></div>
     </div>`;
   syncAppearance();
   updateSummary();
 }
 function updateSummary() {
+  const nameNode = $('#summary-name');
+  if (!nameNode) return;
   $('#summary-name').textContent = design.profile.name || '我的座驾';
   $('#summary-mode').textContent = design.appearance.mode === 'dark' ? '深色' : '浅色';
   $('#summary-accent').textContent = ACCENT_NAMES[design.appearance.accent];
@@ -289,7 +323,10 @@ async function verifyToken({ base: baseArg, token: rawToken } = {}) {
       syncedAt: data.syncedAt || null,
     };
     log.info('session.connected', { fuel: data.fuel, range: data.range, locked: data.locked });
-    renderAll();
+    let editorOpen = false;
+try { editorOpen = localStorage.getItem(EDITOR_OPEN_KEY) === '1'; } catch {}
+setEditorOpen(editorOpen);
+renderAll();
     showToast('令牌校验通过，画布已切换为实时车况');
   } catch (error) {
     const code = error instanceof NetError ? error.code : 'NETWORK';
@@ -391,7 +428,7 @@ export function mapVehicleStatus(raw) {
 async function refreshStatus({ silent = false } = {}) {
   const record = tokenStore.read();
   if (!record || !baseUrl || !statusVin) {
-    if (!silent) showToast('先登录并选到车辆');
+    if (!silent) showToast(statusVin ? '先登录账号' : '先登录并读到车辆 VIN');
     return;
   }
   try {
@@ -429,6 +466,27 @@ function startStatusPolling(seconds = 60) {
 
 function stopStatusPolling() {
   if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
+}
+
+
+const EDITOR_OPEN_KEY = 'driveframe.editor.open.v1';
+
+function setEditorOpen(open) {
+  const panel = $('#editor-panel');
+  const body = $('#editor-body');
+  const toggle = $('#editor-toggle');
+  const hint = $('#editor-hint');
+  if (!panel || !body) return;
+  panel.classList.toggle('is-open', open);
+  body.hidden = !open;
+  if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (hint) hint.textContent = open ? '收起' : '点击展开';
+  try { localStorage.setItem(EDITOR_OPEN_KEY, open ? '1' : '0'); } catch {}
+}
+
+function toggleEditor() {
+  const panel = $('#editor-panel');
+  setEditorOpen(!panel?.classList.contains('is-open'));
 }
 
 function clearSession() {
@@ -543,7 +601,7 @@ function logMeta() {
     baseUrl,
     agent: navigator.userAgent,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    version: '0.9.0',
+    version: '1.0.0',
   };
 }
 function updateLogBadge() {
@@ -717,6 +775,7 @@ document.addEventListener('click', event => {
     if (window.confirm('恢复默认方案？当前本地设计将被替换。')) { design = createDefaultDesign(); activeTab = 'appearance'; renderAll(); showToast('已恢复默认方案'); }
     return;
   }
+  if (event.target.closest('#editor-toggle')) { toggleEditor(); return; }
   if (event.target.closest('#refresh-status')) { refreshStatus(); return; }
   if (event.target.closest('#fullscreen-button')) { stage.classList.toggle('is-expanded'); return; }
 });

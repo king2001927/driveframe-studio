@@ -49,20 +49,9 @@
           <div id="preview" class="preview-root"></div>
           <div class="stage-caption"><span class="caption-swatch"></span>手机端画布 <span>·</span> 预览数据为固定演示样例</div>
         </div>
-        <div class="workspace-bottom"><span>车境 · FUEL <b>0.9</b></span><span>方案变更会即时反映在画布中</span></div>
+        <div class="workspace-bottom"><span>车境 · FUEL <b>1.0</b></span><span>方案变更会即时反映在画布中</span></div>
       </section>
 
-      <aside class="inspector-panel" aria-label="项目摘要">
-        <div class="inspector-top"><div><p class="eyebrow">YOUR CANVAS</p><h2>设计摘要</h2></div><span class="file-badge">JSON</span></div>
-        <div class="summary-card">
-          <span class="summary-icon">✳</span><div><strong id="summary-name">Cobalt E5</strong><small>面板方案 · v1</small></div>
-          <button class="summary-edit" data-open-tab="profile" type="button" aria-label="编辑车辆信息">↗</button>
-        </div>
-        <div class="inspector-section"><div class="section-label"><span>当前主题</span><span id="summary-mode">深色</span></div><div class="theme-preview"><span class="theme-orb"></span><span class="theme-lines"><i></i><i></i><i></i></span><span class="theme-name" id="summary-accent">海盐青</span></div></div>
-        <div class="inspector-section"><div class="section-label"><span>画布内容</span><span id="summary-count">4 个卡片</span></div><div class="summary-list" id="summary-list"></div></div>
-        <div class="inspector-tip"><span>✦</span><p><strong>小提示</strong><br>试着切换卡片顺序，再导出 JSON 分享设计方案。</p></div>
-        <button class="button button-outline inspector-export" id="export-button-side" type="button">导出当前方案 <span>↗</span></button>
-      </aside>
     </div>
     </section>
 
@@ -79,19 +68,25 @@
         <div><p class="eyebrow">ME</p><h1>我的</h1></div>
         <p class="view-sub">账号登录、运行日志与方案信息。</p>
       </header>
-        <aside class="editor-panel" aria-label="设计设置">
+        <aside class="editor-panel" id="editor-panel" aria-label="设计设置">
           <div class="panel-heading">
-            <div><p class="eyebrow">DESIGN CONTROLS</p><h1>面板设置</h1></div>
+            <button class="panel-toggle" id="editor-toggle" type="button" aria-expanded="false" aria-controls="editor-body">
+              <span class="toggle-copy"><span class="eyebrow">DESIGN CONTROLS</span><span class="toggle-title">面板设置</span></span>
+              <span class="toggle-hint" id="editor-hint">点击展开</span>
+              <span class="toggle-chevron" aria-hidden="true">⌄</span>
+            </button>
             <button class="icon-button" id="reset-button" type="button" title="恢复默认方案" aria-label="恢复默认方案">↺</button>
           </div>
-          <nav class="editor-tabs" aria-label="设置分类">
-            <button class="editor-tab is-active" data-tab="appearance" type="button"><span>◐</span>外观</button>
-            <button class="editor-tab" data-tab="cards" type="button"><span>▤</span>卡片</button>
-            <button class="editor-tab" data-tab="shortcuts" type="button"><span>⌘</span>快捷项</button>
-            <button class="editor-tab" data-tab="profile" type="button"><span>◉</span>车辆</button>
-          </nav>
-          <section class="editor-content" id="editor-content" aria-live="polite"></section>
-          <footer class="panel-foot"><span class="tiny-shield">◆</span><span>设置仅保存在此设备，不会上传。</span></footer>
+          <div class="editor-body" id="editor-body" hidden>
+            <nav class="editor-tabs" aria-label="设置分类">
+              <button class="editor-tab is-active" data-tab="appearance" type="button"><span>◐</span>外观</button>
+              <button class="editor-tab" data-tab="cards" type="button"><span>▤</span>卡片</button>
+              <button class="editor-tab" data-tab="shortcuts" type="button"><span>⌘</span>快捷项</button>
+              <button class="editor-tab" data-tab="profile" type="button"><span>◉</span>车辆</button>
+            </nav>
+            <section class="editor-content" id="editor-content" aria-live="polite"></section>
+            <footer class="panel-foot"><span class="tiny-shield">◆</span><span>设置仅保存在此设备，不会上传。</span></footer>
+          </div>
         </aside>
       <div class="mine-grid" id="mine-body"></div>
     </section>
