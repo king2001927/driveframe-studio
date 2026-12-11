@@ -1,6 +1,7 @@
 node_modules/
 dist-ios/
 ios/DriveframeStudio/www/
+!ios/DriveframeStudio.xcodeproj/
 *.xcarchive
 *.ipa
 .DS_Store

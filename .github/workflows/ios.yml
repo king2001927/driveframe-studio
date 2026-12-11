@@ -1,33 +1,16 @@
 name: Build unsigned IPA
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "src/**"
-      - "scripts/**"
-      - "ios/**"
-      - "index.html"
-      - "styles.css"
-      - "sw.js"
-      - "manifest.webmanifest"
-      - "assets/**"
-      - ".github/workflows/ios.yml"
-  pull_request:
-    paths:
-      - "ios/**"
-      - "src/**"
-      - ".github/workflows/ios.yml"
   workflow_dispatch:
 
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-ipa:
     name: Archive & package IPA
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     timeout-minutes: 40
     env:
       SCHEME: DriveframeStudio
@@ -50,16 +33,13 @@ jobs:
           test -f ios/DriveframeStudio/www/bundle.js
           test -f ios/DriveframeStudio/www/index.html
 
-      - name: Install XcodeGen
-        run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
-          fi
-          xcodegen --version
-
-      - name: Generate Xcode project
+      - name: Verify committed Xcode project
         working-directory: ios
-        run: xcodegen generate --spec project.yml
+        run: |
+          test -f DriveframeStudio.xcodeproj/project.pbxproj
+          test -f DriveframeStudio/App.swift
+          test -f DriveframeStudio/Info.plist
+          test -f DriveframeStudio/www/index.html
 
       - name: Archive without code signing
         working-directory: ios
