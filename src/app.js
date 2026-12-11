@@ -1,7 +1,7 @@
 import { ACCENTS, ACCENT_NAMES, CARD_CATALOG, SHORTCUT_CATALOG, createDefaultDesign, normalizeDesign, moveItem } from './model.js';
 import { createClient, NetError } from './net/client.js';
 import { createTokenStore, sanitizeToken, maskToken, validateToken } from './net/token.js';
-import { createAuth, normalizePhone, normalizeCode, createDeviceId, MG_BASE, MG_PATHS } from './net/auth.js';
+import { createAuth, normalizePhone, normalizeCode, createDeviceId, MG_BASE, MG_PATHS, MG_DEFAULT_CONFIG } from './net/auth.js';
 import { describeCode } from './net/errors.js';
 import { createLogger, maskPhone } from './log.js';
 
@@ -301,6 +301,51 @@ async function verifyToken({ base: baseArg, token: rawToken } = {}) {
     showToast('校验未通过，看账号页签里的原因');
   }
 }
+
+const NECAPTCHA_SRC = 'https://cstaticdun.126.net/load.min.js';
+let necaptchaLoading = null;
+
+function loadNecaptcha() {
+  if (typeof window.initNECaptcha === 'function') return Promise.resolve();
+  if (necaptchaLoading) return necaptchaLoading;
+  necaptchaLoading = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = NECAPTCHA_SRC;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('验证组件加载失败，检查网络'));
+    document.head.append(script);
+  });
+  return necaptchaLoading;
+}
+
+async function openCaptcha() {
+  const host = $('#captcha-host');
+  if (host) host.hidden = false;
+  try {
+    await loadNecaptcha();
+  } catch (error) {
+    log.error('auth.captcha.load-failed', { reason: error.message });
+    showToast(error.message);
+    return;
+  }
+  if (typeof window.initNECaptcha !== 'function') { showToast('验证组件不可用'); return; }
+  window.initNECaptcha({
+    captchaId: MG_DEFAULT_CONFIG.captchaID,
+    element: '#captcha-slot',
+    mode: 'float',
+    width: '300px',
+    onVerify(error, ret) {
+      if (!error && ret && ret.validate) {
+        smsValidation = ret.validate;
+        const field = $('#sms-validation');
+        if (field) field.value = ret.validate;
+        log.info('auth.captcha.ok', { length: ret.validate.length });
+        showToast('人机验证已通过');
+      }
+    },
+  }, () => {}, () => showToast('验证组件初始化失败'));
+}
+
 function clearSession() {
   tokenStore.clear();
   liveStatus = null;
@@ -330,6 +375,7 @@ async function sendSmsCode() {
   try { phone = normalizePhone($('#sms-phone')?.value || ''); }
   catch (error) { log.warn('auth.phone-invalid', { reason: error.message }); showToast(error.message); return; }
   smsValidation = ($('#sms-validation')?.value || '').trim();
+  if (!smsValidation) { showToast('先点「过人机验证」拿到 token'); openCaptcha(); return; }
   baseUrl = base;
   if (base) localStorage.setItem(BASE_KEY, base); else localStorage.removeItem(BASE_KEY);
   smsPhone = phone;
@@ -531,6 +577,8 @@ document.addEventListener('click', event => {
     if (dockView === 'mine') renderMine(); else renderEditor();
     return;
   }
+  if (event.target.closest('#sms-captcha')) { openCaptcha(); return; }
+  if (event.target.closest('[data-captcha-close]')) { const host = $('#captcha-host'); if (host) host.hidden = true; return; }
   if (event.target.closest('#sms-send')) { sendSmsCode(); return; }
   if (event.target.closest('#sms-login')) { smsLogin(); return; }
   if (event.target.closest('#auth-clear')) { clearSession(); return; }
@@ -615,7 +663,14 @@ function accountPanelHTML() {
     <input id="sms-phone" class="text-field" type="tel" inputmode="numeric" maxlength="13" value="${escapeHTML(smsPhone)}" placeholder="11 位手机号" autocomplete="tel">
     <div class="sms-gap"></div>
     <label class="field-label" for="sms-validation">人机验证 token（易盾）</label>
-    <input id="sms-validation" class="text-field" type="text" autocomplete="off" placeholder="NECaptchaValidate，可选" value="${escapeHTML(smsValidation)}">
+    <div class="sms-row">
+      <input id="sms-validation" class="text-field" type="text" autocomplete="off" placeholder="NECaptchaValidate" value="${escapeHTML(smsValidation)}">
+      <button class="auth-button is-quiet" id="sms-captcha" type="button">过人机验证</button>
+    </div>
+    <div class="captcha-host" id="captcha-host" hidden>
+      <div class="captcha-slot" id="captcha-slot"></div>
+      <button class="auth-button is-quiet" data-captcha-close type="button">关闭</button>
+    </div>
     <div class="sms-gap"></div>
     <label class="field-label" for="sms-code">验证码</label>
     <div class="sms-row">

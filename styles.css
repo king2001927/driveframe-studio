@@ -794,3 +794,11 @@ input[type="range"]::-webkit-slider-thumb{
 }
 body.is-night input[type="range"]{background:#2a3830}
 body.is-night input[type="range"]::-webkit-slider-thumb{background:var(--accent);border-color:#101714}
+
+/* ---------- 易盾人机验证 ---------- */
+.captcha-host{margin-top:9px;padding:10px;border:1px solid var(--line-strong);border-radius:12px;background:#f9f9f1;display:grid;gap:8px;justify-items:center}
+.captcha-host[hidden]{display:none}
+.captcha-slot{width:100%;min-height:44px;display:grid;place-items:center}
+.captcha-slot iframe,.captcha-slot div{max-width:100%}
+.captcha-host .auth-button{width:100%}
+body.is-night .captcha-host{background:#1b2620;border-color:var(--line)}
