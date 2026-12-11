@@ -5,7 +5,7 @@ import { createAuth, normalizePhone, normalizeCode, createDeviceId, MG_BASE, MG_
 import { describeCode } from './net/errors.js';
 import { createLogger, maskPhone } from './log.js';
 
-const log = createLogger({ storage: localStorage, version: '0.8.0' });
+const log = createLogger({ storage: localStorage, version: '0.9.0' });
 
 const STORAGE_KEY = 'driveframe.studio.design.v1';
 const BASE_KEY = 'driveframe.studio.base.v1';
@@ -346,6 +346,91 @@ async function openCaptcha() {
   }, () => {}, () => showToast('验证组件初始化失败'));
 }
 
+
+let statusTimer = null;
+let statusVin = '';
+
+// MG 车况字段名不统一，这里做一次宽松映射
+export function mapVehicleStatus(raw) {
+  const src = raw && typeof raw === 'object' ? (raw.data ?? raw) : {};
+  const num = (...keys) => {
+    for (const key of keys) {
+      const value = src[key] ?? src[key.toUpperCase()];
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return null;
+  };
+  const pick = (...keys) => {
+    for (const key of keys) {
+      const value = src[key];
+      if (typeof value === 'string' && value) return value;
+      if (typeof value === 'boolean') return value;
+    }
+    return null;
+  };
+  const mapped = {};
+  const fuel = num('fuel', 'fuelPct', 'fuel_percent', 'oil', 'veh_fuel_level');
+  const range = num('range', 'rangeKm', 'endurance', 'battery_pack_range', 'fuel_range');
+  const mileage = num('mileage', 'odometer', 'totalMileage', 'veh_total_mileage');
+  const coolant = num('coolant', 'waterTemp', 'engineTemp', 'veh_coolant_temp');
+  const consumption = num('consumption', 'fuelConsumption', 'avgFuel');
+  if (fuel !== null) mapped.fuel = Math.max(0, Math.min(100, fuel));
+  if (range !== null) mapped.range = Math.round(range);
+  if (mileage !== null) mapped.mileage = Math.round(mileage);
+  if (coolant !== null) mapped.coolant = Math.round(coolant);
+  if (consumption !== null) mapped.consumption = Math.round(consumption * 10) / 10;
+  const locked = pick('locked', 'lockStatus', 'doorLock');
+  if (typeof locked === 'boolean') mapped.locked = locked;
+  else if (locked === '1' || locked === 'LOCKED' || locked === 'locked') mapped.locked = true;
+  else if (locked === '0' || locked === 'UNLOCKED' || locked === 'unlocked') mapped.locked = false;
+  mapped.syncedAt = new Date().toISOString();
+  return mapped;
+}
+
+async function refreshStatus({ silent = false } = {}) {
+  const record = tokenStore.read();
+  if (!record || !baseUrl || !statusVin) {
+    if (!silent) showToast('先登录并选到车辆');
+    return;
+  }
+  try {
+    session = { ...session, message: '正在刷新车况…' };
+    if (!silent) refreshAuthViews();
+    const auth = createAuth({ baseUrl, onEvent: logNetEvent });
+    const raw = await auth.vehicleStatus({ token: record.token, vin: statusVin });
+    const mapped = mapVehicleStatus(raw);
+    const keys = Object.keys(mapped).filter(key => key !== 'syncedAt');
+    if (!keys.length) {
+      log.warn('status.empty', { vin: statusVin, keys: Object.keys(raw || {}).slice(0, 10).join(',') });
+      session = { ...session, message: '车况接口没有返回可识别字段，见日志 keys' };
+      refreshAuthViews();
+      return;
+    }
+    liveStatus = { ...(liveStatus || {}), ...mapped };
+    log.info('status.ok', { vin: statusVin, fields: keys.join(',') });
+    session = { ...session, state: 'connected', message: `车况已更新 · ${keys.length} 项` };
+    renderPreview();
+    refreshAuthViews();
+    if (!silent) showToast('车况已刷新');
+  } catch (error) {
+    log.error('status.failed', { code: error.code ?? 'STATUS', reason: error.message });
+    session = { ...session, message: `[${error.code ?? 'STATUS'}] ${error.message}` };
+    refreshAuthViews();
+    if (!silent) showToast('刷新失败，看日志');
+  }
+}
+
+function startStatusPolling(seconds = 60) {
+  stopStatusPolling();
+  if (!seconds) return;
+  statusTimer = setInterval(() => { refreshStatus({ silent: true }); }, seconds * 1000);
+}
+
+function stopStatusPolling() {
+  if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
+}
+
 function clearSession() {
   tokenStore.clear();
   liveStatus = null;
@@ -425,8 +510,13 @@ async function smsLogin() {
       vehicle: cars[0] || null,
       syncedAt: new Date().toISOString(),
     };
+    statusVin = cars[0]?.vin || cars[0]?.VIN || cars[0]?.vehicleVin || '';
     renderAll();
-    showToast(cars.length ? `短信登录成功，读到 ${cars.length} 台车` : '短信登录成功');
+    if (statusVin) {
+      await refreshStatus({ silent: true });
+      startStatusPolling(60);
+    }
+    showToast(cars.length ? `短信登录成功，读到 ${cars.length} 台车` : '短信登录成功（未读到车辆）');
   } catch (error) {
     log.error('auth.sms-login.failed', { code: error.code ?? 'SMS', reason: error.message, status: error?.status ?? 0 });
     session = { state: 'failed', message: `[${error.code ?? 'SMS'}] ${error.message}`, vehicle: null, syncedAt: null };
@@ -453,7 +543,7 @@ function logMeta() {
     baseUrl,
     agent: navigator.userAgent,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    version: '0.8.0',
+    version: '0.9.0',
   };
 }
 function updateLogBadge() {
@@ -627,6 +717,7 @@ document.addEventListener('click', event => {
     if (window.confirm('恢复默认方案？当前本地设计将被替换。')) { design = createDefaultDesign(); activeTab = 'appearance'; renderAll(); showToast('已恢复默认方案'); }
     return;
   }
+  if (event.target.closest('#refresh-status')) { refreshStatus(); return; }
   if (event.target.closest('#fullscreen-button')) { stage.classList.toggle('is-expanded'); return; }
 });
 

@@ -18,6 +18,7 @@ export const MG_PATHS = {
   registerDevice: '/app-mp/user/1.0/registDeviceIdV2',
   vehicles: '/app-mp/user/1.0/findSimpleBoundVehicleList',
   exchange: '/app-mp/user/1.1/getOutSideServiceToken',
+  status: '/app-mp/vp/1.2/getVehicleStatus',
 };
 
 export function normalizePhone(raw) {
@@ -152,6 +153,10 @@ export function createAuth({ baseUrl = MG_BASE, fetchImpl, timeout = 12000, onEv
         platformType: 'iOS',
       }, { token });
       return payload;
+    },
+    async vehicleStatus({ token, vin }) {
+      const payload = await signedCall(MG_PATHS.status, { vin, appType: config.appType, platformType: 'iOS' }, { token });
+      return payload?.data ?? payload ?? {};
     },
     async vehicles({ token }) {
       const payload = await signedCall(MG_PATHS.vehicles, { appType: config.appType, platformType: 'iOS' }, { token });

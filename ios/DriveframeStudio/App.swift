@@ -61,6 +61,9 @@ final class WebCanvasController: UIViewController, WKNavigationDelegate, WKScrip
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        if #available(iOS 14.0, *) { webView.configuration.ignoresViewportScaleLimits = false }
+        webView.allowsBackForwardNavigationGestures = false
         view.addSubview(webView)
         self.webView = webView
 

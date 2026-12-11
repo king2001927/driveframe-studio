@@ -811,3 +811,10 @@ body.is-night .captcha-host{background:#1b2620;border-color:var(--line)}
   .log-foot-four{grid-template-columns:1fr 1fr;gap:6px}
   .log-foot-four .auth-button{font-size:9px}
 }
+
+/* ---------- 车控页两栏 + 我的页设置卡 ---------- */
+.studio-grid-solo{grid-template-columns:minmax(360px,1fr) 258px}
+#view-mine .editor-panel{margin-bottom:12px}
+@media(max-width:1180px){
+  .studio-grid-solo{grid-template-columns:minmax(320px,1fr)}
+}
