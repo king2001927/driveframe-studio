@@ -5,7 +5,7 @@ import { createAuth, normalizePhone, normalizeCode, createDeviceId, MG_BASE, MG_
 import { describeCode } from './net/errors.js';
 import { createLogger, maskPhone } from './log.js';
 
-const log = createLogger({ storage: localStorage, version: '0.3.0' });
+const log = createLogger({ storage: localStorage, version: '0.6.0' });
 
 const STORAGE_KEY = 'driveframe.studio.design.v1';
 const BASE_KEY = 'driveframe.studio.base.v1';
@@ -452,7 +452,7 @@ function logMeta() {
     baseUrl,
     agent: navigator.userAgent,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    version: '0.3.0',
+    version: '0.6.0',
   };
 }
 function updateLogBadge() {
