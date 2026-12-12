@@ -11,6 +11,9 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         var services: [String]
     }
     var onEvent: (([String: Any]) -> Void)?
+    private let securityContext = BLESecurityContext()
+    private let handshake = BLEHandshakeDriver()
+    private var connectionID: UUID?
     private var central: CBCentralManager?
     private var devices: [UUID: Device] = [:]
     private var selected: CBPeripheral?
@@ -65,16 +68,31 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                     "services": device.services,
                     "connected": selected?.identifier == device.peripheral.identifier && device.peripheral.state == .connected]
         }
-        return ["state": linkState, "permission": permission, "radio": radio,
+        var result: [String: Any] = ["state": linkState, "permission": permission, "radio": radio,
                 "scanning": central?.isScanning ?? false, "devices": listed,
                 "message": message, "authenticated": false, "digitalKeyReady": false,
                 "compatibleGATT": inspectionComplete && !inspectionFailed && compatibleServices == 1, "characteristics": detectedCharacteristics,
                 "linkConnected": selected?.state == .connected, "protocolReady": linkState == "transportReady"]
+        for (key, value) in securityContext.publicStatus() { result[key] = value }
+        result["nativeVersion"] = "0.5.0"
+        result["handshakePhase"] = handshake.phase
+        result["handshakeCoreImplemented"] = true
+        return result
     }
     private func publish(_ force: Bool = true) {
         if !force && Date().timeIntervalSince(lastPublish) < 0.5 { return }
         lastPublish = Date()
         onEvent?(snapshot())
+    }
+    func setContext(account: String?, vehicle: String?) throws {
+        do {
+            let changed = try securityContext.update(account: account, vehicle: vehicle)
+            if changed { stopScan(); disconnect() }
+            publish()
+        } catch {
+            stopScan(); disconnect(); publish()
+            throw error
+        }
     }
     func startScan() {
         guard !scanRequested else { publish(); return }
@@ -102,6 +120,7 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         publish()
     }
     func connect(id: String) {
+        guard securityContext.scope != nil else { message = securityContext.summary; publish(); return }
         guard let uuid = UUID(uuidString: id), let device = devices[uuid] else {
             message = "设备已不在扫描结果中，请重新扫描"; publish(); return
         }
@@ -184,27 +203,41 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     }
     private func resetInspection() {
         inspectionTimer?.invalidate(); inspectionTimer = nil
+        handshake.invalidate(); connectionID = nil
         pendingServices.removeAll(); compatibleServices = 0; detectedCharacteristics = []
         inspectionComplete = false; inspectionFailed = false
         let old = transport; transport = nil
         old?.onReady = nil; old?.onMessage = nil; old?.onClosed = nil; old?.close()
     }
     func prepareTransport() {
-        guard let peripheral = selected, peripheral.state == .connected,
+        guard securityContext.scope != nil, let peripheral = selected, peripheral.state == .connected,
               inspectionComplete, !inspectionFailed, compatibleServices == 1, transport == nil else {
             message = "请先连接并检测到兼容的车辆服务"; publish(); return
         }
         inspectionTimer?.invalidate(); inspectionTimer = nil
+        let connection = UUID()
+        connectionID = connection
+        handshake.onState = { [weak self] _ in self?.publish() }
+        handshake.onFailure = { [weak self] in self?.disconnect() }
         let next = BLETransport(connectedPeripheral: peripheral)
         transport = next; linkState = "pairing"; message = "建立协议传输；如系统提示配对，请核对车辆后确认"
         next.onReady = { [weak self, weak next] in
             guard let self, let next, self.transport === next else { return }
             self.linkState = "transportReady"; self.message = "协议传输已就绪，数字钥匙授权与认证尚未接通"; self.publish()
         }
-        next.onMessage = { [weak self, weak next] _, _ in
-            guard let self, let next, self.transport === next else { return }
-            // Do not expose peer data or answer authentication until authorized material is integrated.
-            self.message = "收到协议消息；钥匙尚未认证，未发送认证或开锁指令"; self.publish()
+        next.onMessage = { [weak self, weak next] flags, bytes in
+            guard let self, let next, self.transport === next, self.connectionID == connection else { return }
+            do {
+                // No provider presently calls beginVerified. With no lawful
+                // material installed the driver emits no handshake response.
+                try self.handshake.receive(flags: flags, bytes: bytes, connection: connection) { flags, response in
+                    try next.enqueueMessage(response, flags: flags)
+                }
+                self.message = self.handshake.phase == "signedTimeRequired"
+                    ? "握手结束；尚需服务端校时及认证后初始化"
+                    : "收到协议消息；等待本机合法钥匙授权，尚未认证"
+                self.publish()
+            } catch { self.message = "钥匙握手已失效，请重新连接"; self.disconnect() }
         }
         next.onClosed = { [weak self, weak next] _ in
             guard let self, let next, self.transport === next else { return }

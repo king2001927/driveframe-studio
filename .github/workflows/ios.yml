@@ -1,4 +1,4 @@
-name: Chejing native BLE test IPA
+name: Chejing BLE 0.92.1 compatibility IPA
 on:
   workflow_dispatch:
 concurrency:
@@ -21,9 +21,20 @@ jobs:
           xcodebuild -list -project ChejingBLE.xcodeproj
       - name: Compile and run BLE codec tests
         run: |
+          set -euo pipefail
           mkdir -p build
           swiftc -parse-as-library Sources/BLEWireCodec.swift Tests/BLECodecSmoke.swift -o build/ble-codec-test
           build/ble-codec-test | tee build/codec-results.txt
+      - name: Compile and run guarded authentication tests
+        run: |
+          set -euo pipefail
+          swiftc -parse-as-library Sources/BLEAuthentication.swift Tests/BLEAuthenticationSmoke.swift -o build/ble-auth-test
+          build/ble-auth-test | tee build/auth-results.txt
+      - name: Compile and run credential and scope tests
+        run: |
+          set -euo pipefail
+          swiftc -parse-as-library Sources/BLEAuthorization.swift Sources/BLESecurityContext.swift Tests/BLEAuthorizationSmoke.swift -o build/ble-authorization-test
+          build/ble-authorization-test | tee build/authorization-results.txt
       - name: Build unsigned archive
         run: |
           set -o pipefail
@@ -42,12 +53,12 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' "$APP/Info.plist"
           mkdir -p build/ipa/Payload
           ditto "$APP" build/ipa/Payload/ChejingBLE.app
-          (cd build/ipa && zip -qry ../chejing-ble-test-0.4.0.ipa Payload)
-          shasum -a 256 build/chejing-ble-test-0.4.0.ipa
+          (cd build/ipa && zip -qry ../chejing-ble-test-0.5.0.ipa Payload)
+          shasum -a 256 build/chejing-ble-test-0.5.0.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ChejingBLE-unsigned-0.4.0
-          path: chejing-native-ble/build/chejing-ble-test-0.4.0.ipa
+          name: ChejingBLE-unsigned-0.5.0
+          path: chejing-native-ble/build/chejing-ble-test-0.5.0.ipa
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
@@ -56,4 +67,6 @@ jobs:
           path: |
             chejing-native-ble/build/archive.log
             chejing-native-ble/build/codec-results.txt
+            chejing-native-ble/build/auth-results.txt
+            chejing-native-ble/build/authorization-results.txt
           if-no-files-found: ignore

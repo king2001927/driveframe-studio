@@ -36,7 +36,7 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
       };
       window.__chejingEvent=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
       window.ChejingNative=Object.freeze({
-        version:'0.4.0',
+        version:'0.5.0',
         request:(channel,payload={})=>new Promise((resolve,reject)=>{
           const id='n'+(++sequence);
           const timer=setTimeout(()=>{pending.delete(id);reject(new Error('原生操作超时'));},channel==='share'?300000:30000);
@@ -100,6 +100,13 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
         switch message.name {
         case "ble":
             switch payload["action"] as? String {
+            case "context":
+                do {
+                    let account = payload["account"] as? String
+                    let vehicle = payload["vehicle"] as? String
+                    try bluetooth.setContext(account: account, vehicle: vehicle)
+                    resolve(id, bluetooth.snapshot())
+                } catch { resolve(id, error: "账号车辆上下文无效，请重新登录") }
             case "state": resolve(id, bluetooth.snapshot())
             case "scan": bluetooth.startScan(); resolve(id, bluetooth.snapshot())
             case "stop": bluetooth.stopScan(); resolve(id, bluetooth.snapshot())
@@ -117,7 +124,7 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
                   ["mgcontrol://bluetooth", "app-settings:"].contains(route),
                   let url = URL(string: route) else { resolve(id, error: "该页面入口未配置"); return }
             UIApplication.shared.open(url, options: [:]) { [weak self] opened in
-                self?.resolve(id, ["opened": opened], error: opened ? nil : "请先安装 MGControl 0.91.12")
+                self?.resolve(id, ["opened": opened], error: opened ? nil : "请先安装 MGControl 0.92.1")
             }
         default: resolve(id, error: "未知原生功能")
         }

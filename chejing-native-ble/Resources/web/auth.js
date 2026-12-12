@@ -296,9 +296,9 @@
 
   function storeBase(value) { try { localStorage.setItem(baseKey, normalizeBase(value)); } catch (_) {} }
   function loadBase() { try { return localStorage.getItem(baseKey) || MG_BASE; } catch (_) { return MG_BASE; } }
-  function storeSession(value) { try { localStorage.setItem(sessionKey, JSON.stringify(value)); } catch (_) {} }
+  function storeSession(value) { try { localStorage.setItem(sessionKey, JSON.stringify(value)); } catch (_) {} root.dispatchEvent(new Event('chejing-session-change')); }
   function loadSession() { try { return JSON.parse(localStorage.getItem(sessionKey) || 'null'); } catch (_) { return null; } }
-  function clearSession() { try { localStorage.removeItem(sessionKey); } catch (_) {} }
+  function clearSession() { try { localStorage.removeItem(sessionKey); } catch (_) {} root.dispatchEvent(new Event('chejing-session-change')); }
 
   const api = Object.freeze({ normalizeBase, phone, code, sendCode, verify, vehicleStatus, requestVehicleUpdate, authorizeVehicle, canonicalJSON, readHeaders, acCommand, storeBase, loadBase, storeSession, loadSession, clearSession, MG_BASE, PATHS, CAPTCHA_ID });
   if (typeof module === 'object' && module.exports) module.exports = api;

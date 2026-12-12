@@ -53,7 +53,7 @@
   updateMap();
   const diagnostics = window.MGFusionDiagnostics;
   function updateDiagnostics() {
-    if ($('diag-count') && diagnostics) $('diag-count').textContent = `${diagnostics.count()} 条读取记录 · 0.4.0（40）`;
+    if ($('diag-count') && diagnostics) $('diag-count').textContent = `${diagnostics.count()} 条读取记录 · 0.5.0（50）`;
   }
   function exposeDiagnostics(text) {
     const field = $('diag-export');
@@ -62,7 +62,7 @@
   async function exportDiagnostics(copyOnly) {
     if (!diagnostics) return;
     const text = diagnostics.exportText();
-    const file = new File([text], `chejing-0.4.0-${new Date().toISOString().replace(/[:.]/g,'-')}.log`, {type:'text/plain'});
+    const file = new File([text], `chejing-0.5.0-${new Date().toISOString().replace(/[:.]/g,'-')}.log`, {type:'text/plain'});
     if (!copyOnly && window.ChejingShareDiagnostics) {
       try { await window.ChejingShareDiagnostics(text, file.name); return; }
       catch (error) { message.textContent = error.message || '系统分享未完成'; exposeDiagnostics(text); return; }
