@@ -1,15 +1,27 @@
 import Foundation
 import CoreBluetooth
 
-// Standalone transport draft; requires PureCodec.swift.
-// Implemented: GATT selection, pairing gate, subscription, WWR backpressure,
-// frame delivery, setup/write deadlines. Not compiled or tested on iOS/vehicle.
+// BLE transport with shared GATT selection, pairing gate, subscriptions,
+// WWR backpressure, frame delivery and setup/write deadlines.
+// Hardware and vehicle interoperability still require device validation.
 // Host supplies an already selected, CONNECTED peripheral and owns CBCentralManager.
 // Host must forward disconnect events to disconnected(). No credentials/authentication.
 // Run all entry points and delegate callbacks on DispatchQueue.main.
 public final class BLETransport: NSObject, CBPeripheralDelegate {
     public enum Failure: Error {
         case badState, discovery, pairing, subscription, receive, writeTimeout, setupTimeout
+    }
+    static func failureDescription(_ error: Error) -> String {
+        guard let failure = error as? Failure else { return "蓝牙系统回调异常" }
+        switch failure {
+        case .badState: return "连接状态已变化"
+        case .discovery: return "服务或特征不兼容"
+        case .pairing: return "配对特征读取未完成"
+        case .subscription: return "通知订阅已停止"
+        case .receive: return "收到的数据异常"
+        case .writeTimeout: return "传输写入等待超时"
+        case .setupTimeout: return "协议初始化超时"
+        }
     }
     private enum State { case idle, discovering, pairing, subscribing, ready, closed }
     private static let pairingID = CBUUID(string: "FFE1")
@@ -88,10 +100,10 @@ public final class BLETransport: NSObject, CBPeripheralDelegate {
         let pairings = characteristics.filter {
             $0.uuid == Self.pairingID && $0.properties.contains(.read) && $0.properties.contains(.notify)
         }
-        if writers.count == 1 && receivers.count == 1 && pairings.count == 1 {
-            candidates.append((writers[0], receivers[0], pairings[0]))
-        } else if !writers.isEmpty || !receivers.isEmpty || !pairings.isEmpty {
-            fail(Failure.discovery); return
+        switch BLEDiscoveryPolicy.serviceShape(pairing: pairings.count, writer: writers.count, receiver: receivers.count) {
+        case .complete: candidates.append((writers[0], receivers[0], pairings[0]))
+        case .partial: fail(Failure.discovery); return
+        case .empty: break
         }
         guard remaining.isEmpty else { return }
         guard candidates.count == 1 else { fail(Failure.discovery); return }

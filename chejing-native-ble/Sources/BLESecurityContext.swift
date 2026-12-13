@@ -1,9 +1,8 @@
 import Foundation
 
-// Local UI routing scope only. A digest supplied by the local page is NOT
-// server-verified vehicle ownership and can never install or unlock a key.
+// Routing isolation only, never a source of key authorization or vehicle ownership.
 final class BLESecurityContext {
-    enum Failure: Error { case invalidContext }
+    enum Failure: Error { case invalidContext, expiredContext }
     struct Scope: Equatable {
         let accountFingerprint: String
         let vehicleFingerprint: String
@@ -12,31 +11,56 @@ final class BLESecurityContext {
                 x.utf8.count == 64 && x.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
             }
             guard valid(account), valid(vehicle) else { throw Failure.invalidContext }
-            accountFingerprint=account; vehicleFingerprint=vehicle
+            accountFingerprint = account; vehicleFingerprint = vehicle
         }
     }
+    private let clock: () -> Date
+    private let uptime: () -> TimeInterval
+    private var deadline: TimeInterval?
+    private(set) var expiresAt: Date?
     private(set) var scope: Scope?
     private(set) var generation: UInt64 = 0
-    // The authorized provider is not implemented. Do not infer authorization
-    // from a stored JSON value, discovery result, successful GATT or this scope.
     let authorizationProviderAvailable = false
+    init(clock: @escaping () -> Date = Date.init,
+         uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        self.clock = clock; self.uptime = uptime
+    }
+    private func clear() {
+        if scope != nil { generation &+= 1 }
+        scope = nil; expiresAt = nil; deadline = nil
+    }
     @discardableResult
-    func update(account: String?, vehicle: String?) throws -> Bool {
-        let next: Scope?
-        if account == nil && vehicle == nil { next = nil }
-        else {
-            do {
-                guard let account, let vehicle else { throw Failure.invalidContext }
-                next = try Scope(account:account,vehicle:vehicle)
-            } catch {
-                if scope != nil { generation &+= 1 }
-                scope = nil
-                throw error
-            }
+    func update(account: String?, vehicle: String?, expiresAt requestedExpiry: Date? = nil) throws -> Bool {
+        if account == nil && vehicle == nil {
+            let changed = scope != nil; clear(); return changed
         }
-        guard scope != next else { return false }
-        generation &+= 1; scope=next
-        return true
+        do {
+            guard let account, let vehicle, let expiry = requestedExpiry else { throw Failure.invalidContext }
+            let next = try Scope(account: account, vehicle: vehicle)
+            let now = clock(), tick = uptime(), remaining = expiry.timeIntervalSince(now)
+            guard now.timeIntervalSince1970.isFinite, expiry.timeIntervalSince1970.isFinite,
+                  tick.isFinite, tick >= 0, remaining.isFinite, (tick + remaining).isFinite else { throw Failure.invalidContext }
+            guard remaining > 0 else { throw Failure.expiredContext }
+            let same = scope == next
+            let sameExpiry = expiresAt == expiry
+            let nextDeadline = tick + remaining
+            if same && sameExpiry, let previous = deadline { deadline = min(previous, nextDeadline) }
+            else { deadline = nextDeadline }
+            if !same { generation &+= 1 }
+            scope = next; expiresAt = expiry
+            guard !(expireIfNeeded()) else { throw Failure.expiredContext }
+            return !same
+        } catch { clear(); throw error }
+    }
+    @discardableResult
+    func expireIfNeeded() -> Bool {
+        guard scope != nil else { return false }
+        let now = clock().timeIntervalSince1970, tick = uptime()
+        guard let expiry = expiresAt?.timeIntervalSince1970, let end = deadline,
+              now.isFinite, tick.isFinite, tick >= 0, now < expiry, tick < end else {
+            clear(); return true
+        }
+        return false
     }
     var state: String { scope == nil ? "accountRequired" : "authorizationRequired" }
     var summary: String {

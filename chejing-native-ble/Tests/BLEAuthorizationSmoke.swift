@@ -37,17 +37,18 @@ struct BLEAuthorizationSmoke {
         try expectError("empty validity interval") { _ = try record(from:1,until:1).checked(for:scope,now:now) }
         try expectError("non-finite time") { _ = try record().checked(for:scope,now:Date(timeIntervalSince1970:.nan)) }
         _ = try record(from:0).checked(for:scope,now:now)
-        let c = BLESecurityContext()
+        let expiry = now.addingTimeInterval(60)
+        let c = BLESecurityContext(clock: { now }, uptime: { 1_000 })
         let account = String(repeating:"1",count:64),vehicle = String(repeating:"2",count:64)
-        try require(try c.update(account:account,vehicle:vehicle),"first scope changes")
-        try require(!(try c.update(account:account,vehicle:vehicle)),"identical scope is idempotent")
-        try require(try c.update(account:account,vehicle:String(repeating:"3",count:64)),"vehicle change invalidates")
+        try require(try c.update(account:account,vehicle:vehicle,expiresAt:expiry),"first scope changes")
+        try require(!(try c.update(account:account,vehicle:vehicle,expiresAt:expiry)),"identical scope is idempotent")
+        try require(try c.update(account:account,vehicle:String(repeating:"3",count:64),expiresAt:expiry),"vehicle change invalidates")
         try require(c.generation == 2,"generation progresses")
         try require(!c.authorizationProviderAvailable,"context cannot establish ownership")
-        try expectError("malformed context rejected") { _ = try c.update(account:"not-a-digest",vehicle:vehicle) }
+        try expectError("malformed context rejected") { _ = try c.update(account:"not-a-digest",vehicle:vehicle,expiresAt:expiry) }
         try require(c.scope == nil,"invalid context clears prior identity")
         try require(c.state == "accountRequired","invalid identity fails closed")
-        _ = try c.update(account:account,vehicle:vehicle)
+        _ = try c.update(account:account,vehicle:vehicle,expiresAt:expiry)
         try require(try c.update(account:nil,vehicle:nil),"logout clears")
         let status = c.publicStatus()
         try require(status["digitalKeyReady"] as? Bool == false && status["authenticated"] as? Bool == false,"status cannot promote a key")

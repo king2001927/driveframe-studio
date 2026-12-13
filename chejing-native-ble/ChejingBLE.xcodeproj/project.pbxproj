@@ -20,6 +20,8 @@
 		D20000000000000000000002 = {isa = PBXBuildFile; fileRef = D10000000000000000000002; };
 		D20000000000000000000003 = {isa = PBXBuildFile; fileRef = D10000000000000000000003; };
 		D20000000000000000000004 = {isa = PBXBuildFile; fileRef = D10000000000000000000004; };
+		E20000000000000000000001 = {isa = PBXBuildFile; fileRef = E10000000000000000000001; };
+		E20000000000000000000002 = {isa = PBXBuildFile; fileRef = E10000000000000000000002; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -38,6 +40,8 @@
 		D10000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLESecurityContext.swift; sourceTree = "<group>"; };
 		D10000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEAuthentication.swift; sourceTree = "<group>"; };
 		D10000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEHandshakeDriver.swift; sourceTree = "<group>"; };
+		E10000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEDiscoveryPolicy.swift; sourceTree = "<group>"; };
+		E10000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeRequestRegistry.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -62,6 +66,8 @@
 		A00000000000000000000032 /* ChejingBLE */ = {
 			isa = PBXGroup;
 			children = (
+				E10000000000000000000001,
+				E10000000000000000000002,
 				A00000000000000000000011 /* ChejingApp.swift */,
 				D10000000000000000000004,
 				D10000000000000000000003,
@@ -161,6 +167,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E20000000000000000000001,
+				E20000000000000000000002,
 				A00000000000000000000001 /* ChejingApp.swift in Sources */,
 				D20000000000000000000004,
 				D20000000000000000000003,
@@ -229,7 +237,7 @@
 				CODE_SIGN_IDENTITY = "";
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGNING_REQUIRED = NO;
-				CURRENT_PROJECT_VERSION = 50;
+				CURRENT_PROJECT_VERSION = 51;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Resources/Info.plist;
@@ -237,7 +245,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.5.0;
+				MARKETING_VERSION = 0.5.1;
 				PRODUCT_BUNDLE_IDENTIFIER = app.mgfusion.bletest;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -254,7 +262,7 @@
 				CODE_SIGN_IDENTITY = "";
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGNING_REQUIRED = NO;
-				CURRENT_PROJECT_VERSION = 50;
+				CURRENT_PROJECT_VERSION = 51;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Resources/Info.plist;
@@ -262,7 +270,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.5.0;
+				MARKETING_VERSION = 0.5.1;
 				PRODUCT_BUNDLE_IDENTIFIER = app.mgfusion.bletest;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

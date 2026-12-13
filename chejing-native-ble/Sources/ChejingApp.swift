@@ -26,19 +26,22 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private let bluetooth = NativeBluetooth()
     private var observers: [NSObjectProtocol] = []
     private var tasks: [String: URLSessionDataTask] = [:]
+    private var requestRegistry = BridgeRequestRegistry()
+    private var taskReplies: [String: String] = [:]
     private static let bootstrap = """
     (()=>{
       const pending = new Map();
       let sequence=0;
+      const page=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
       window.__chejingResolve=(id,value,error)=>{
         const p=pending.get(id);if(!p)return;pending.delete(id);clearTimeout(p.timer);
         if(error){p.reject(new Error(error));}else{p.resolve(value);}
       };
       window.__chejingEvent=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
       window.ChejingNative=Object.freeze({
-        version:'0.5.0',
+        version:'0.5.1',
         request:(channel,payload={})=>new Promise((resolve,reject)=>{
-          const id='n'+(++sequence);
+          const id='n'+page+'-'+(++sequence);
           const timer=setTimeout(()=>{pending.delete(id);reject(new Error('原生操作超时'));},channel==='share'?300000:30000);
           pending.set(id,{resolve,reject,timer});
           window.webkit.messageHandlers[channel].postMessage({...payload,id});
@@ -75,6 +78,7 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
         ])
         bluetooth.onEvent = { [weak self] value in self?.event("chejing-bluetooth", value) }
         observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.bluetooth.suspend() })
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.bluetooth.resume() })
         if let folder = Bundle.main.url(forResource: "web", withExtension: nil) {
             web.loadFileURL(folder.appendingPathComponent("index.html"), allowingReadAccessTo: folder)
         }
@@ -104,10 +108,11 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 do {
                     let account = payload["account"] as? String
                     let vehicle = payload["vehicle"] as? String
-                    try bluetooth.setContext(account: account, vehicle: vehicle)
+                    let expiry = (payload["expiresAt"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+                    try bluetooth.setContext(account: account, vehicle: vehicle, expiresAt: expiry)
                     resolve(id, bluetooth.snapshot())
                 } catch { resolve(id, error: "账号车辆上下文无效，请重新登录") }
-            case "state": resolve(id, bluetooth.snapshot())
+            case "state": bluetooth.resume(); resolve(id, bluetooth.snapshot())
             case "scan": bluetooth.startScan(); resolve(id, bluetooth.snapshot())
             case "stop": bluetooth.stopScan(); resolve(id, bluetooth.snapshot())
             case "connect":
@@ -131,7 +136,10 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
     private func sendRequest(_ id: String, _ payload: [String: Any]) {
         if payload["action"] as? String == "cancel", let requestID = payload["requestID"] as? String {
-            tasks.removeValue(forKey: requestID)?.cancel(); resolve(id, ["cancelled": true]); return
+            requestRegistry.cancel(requestID)
+            tasks.removeValue(forKey: requestID)?.cancel()
+            if let original = taskReplies.removeValue(forKey: requestID) { resolve(original, error: "操作已取消") }
+            resolve(id, ["cancelled": true]); return
         }
         guard let text = payload["url"] as? String, let url = URL(string: text), let host = url.host?.lowercased(),
               (url.scheme == "https" && host == "mp.ebanma.com") || (url.scheme == "http" && ["127.0.0.1", "localhost", "::1"].contains(host)) else {
@@ -153,10 +161,12 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
             request.httpBody = body.data(using: .utf8)
         }
         let taskKey = (payload["requestID"] as? String) ?? id
-        guard tasks.count < 8, tasks[taskKey] == nil else { resolve(id, error: "请等待当前请求完成"); return }
+        guard tasks[taskKey] == nil, let identity = requestRegistry.begin(taskKey) else { resolve(id, error: "请等待当前请求完成"); return }
+        taskReplies[taskKey] = id
         tasks[taskKey] = URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             DispatchQueue.main.async {
-                guard let self else { return }
+                guard let self, self.requestRegistry.finish(taskKey, identity: identity) else { return }
+                self.taskReplies.removeValue(forKey: taskKey)
                 self.tasks.removeValue(forKey: taskKey)
                 if let error { self.resolve(id, error: error.localizedDescription); return }
                 guard let data, data.count <= 524288 else { self.resolve(id, error: "响应内容异常"); return }
@@ -166,6 +176,7 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
         tasks[taskKey]?.resume()
     }
     private func share(_ id: String, _ payload: [String: Any]) {
+        guard presentedViewController == nil else { resolve(id, error: "请先关闭当前窗口"); return }
         guard let text = payload["text"] as? String, text.utf8.count < 524288 else { resolve(id, error: "日志内容异常"); return }
         let raw = payload["filename"] as? String ?? "chejing-diagnostics.log"
         let name = URL(fileURLWithPath: raw).lastPathComponent
@@ -182,7 +193,6 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 try? FileManager.default.removeItem(at: directory)
                 self?.resolve(id, ["shared": completed])
             }
-            guard presentedViewController == nil else { resolve(id, error: "请先关闭当前分享窗口"); return }
             present(activity, animated: true)
         } catch { resolve(id, error: "日志文件创建失败") }
     }
