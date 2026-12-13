@@ -53,23 +53,20 @@
   new MutationObserver(updateMap).observe(coords, {childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-map-lat','data-map-lon']});
   updateMap();
   const diagnostics = window.MGFusionDiagnostics;
-  function updateDiagnostics() {
-    if ($('diag-count') && diagnostics) $('diag-count').textContent = `${diagnostics.count()} 条读取记录 · 0.6.1（61）`;
-  }
   function exposeDiagnostics(text) {
     const field = $('diag-export');
     if (field) { field.value = text; field.hidden = false; field.focus(); field.select(); }
   }
   async function exportDiagnostics(copyOnly) {
     if (!diagnostics) return;
-    const text = diagnostics.exportText();
-    const file = new File([text], `chejing-0.6.1-${new Date().toISOString().replace(/[:.]/g,'-')}.log`, {type:'text/plain'});
+    const text = window.chejingFilteredLogs(); const message=$('log-feedback');
+    const file = new File([text], `chejing-0.6.2-${new Date().toISOString().replace(/[:.]/g,'-')}.log`, {type:'text/plain'});
     if (!copyOnly && window.ChejingShareDiagnostics) {
       try { await window.ChejingShareDiagnostics(text, file.name); return; }
       catch (error) { message.textContent = error.message || '系统分享未完成'; exposeDiagnostics(text); return; }
     }
     if (!copyOnly && navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
-      try { await navigator.share({title:'车镜读取诊断',files:[file]}); return; }
+      try { await navigator.share({title:'车镜日志中心',files:[file]}); return; }
       catch (error) { if (error && error.name === 'AbortError') return; }
     }
     if (copyOnly && navigator.clipboard && navigator.clipboard.writeText) {
@@ -85,6 +82,4 @@
   }
   if ($('diag-copy')) $('diag-copy').addEventListener('click',()=>exportDiagnostics(true));
   if ($('diag-share')) $('diag-share').addEventListener('click',()=>exportDiagnostics(false));
-  if ($('diag-clear')) $('diag-clear').addEventListener('click',()=>{ diagnostics.clear(); if($('diag-export'))$('diag-export').hidden=true; updateDiagnostics(); });
-  window.addEventListener('mg-diagnostics',updateDiagnostics); updateDiagnostics();
 })();

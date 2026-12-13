@@ -98,7 +98,7 @@
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 20_000);
-    let response;
+    const apiStart=Date.now(),endpoint=Object.keys(PATHS).find(k=>PATHS[k]===path);let response;
     try {
       response = await fetch(normalizeBase(base) + path, {
         method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store',
@@ -106,11 +106,11 @@
         body: new URLSearchParams(form).toString()
       });
     } catch (error) {
-      if (error && error.name === 'AbortError') throw new Error('请求超时（20 秒）');
+      diag('api.failed',{endpoint,ms:Date.now()-apiStart,reason:error?.name||'network'});if (error && error.name === 'AbortError') throw new Error('请求超时（20 秒）');
       throw new Error('无法连接服务：' + (error && error.message ? error.message : '网络不可达'));
     } finally { clearTimeout(timer); }
 
-    const raw = await response.text();
+    diag('api.response',{endpoint,ms:Date.now()-apiStart,http:response.status});const raw = await response.text();
     if (raw.length > 262_144) throw new Error('响应过大');
     let payload = {};
     try { payload = raw ? JSON.parse(raw) : {}; } catch (_) {}
@@ -208,7 +208,8 @@
     const body = new URLSearchParams({data:dataJSON}).toString();
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 20000);
     const started = Date.now();
-    diag('vehicle.request', {path,method:'POST',transport:'mpDirect-data',parameterKeys:Object.keys(parameters).join(',')});
+    const endpoint=Object.keys(PATHS).find(k=>PATHS[k]===path);
+    diag('vehicle.request',{endpoint});
     try {
       const response = await fetch(normalizeBase(base) + path, {method:'POST',headers,body,signal:controller.signal,credentials:'omit',cache:'no-store'});
       const raw = await response.text();
@@ -216,7 +217,7 @@
       let payload;
       try { payload = JSON.parse(raw); } catch (_) { throw new Error(`车况响应格式异常（HTTP ${response.status}）`); }
       const d = root.MGFusionDiagnostics;
-      diag('vehicle.response',{path,http:response.status,ms:Date.now()-started,schema:d?d.describe(payload):undefined});
+      diag('vehicle.response',{endpoint,http:response.status,ms:Date.now()-started,fieldCount:d?d.describe(payload).fieldCount:0});
       if (!response.ok) throw new Error(`车辆读取失败（HTTP ${response.status}）`);
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('车况返回了非对象响应');
       if (payload.err_resp) {
@@ -231,7 +232,7 @@
       return payload;
     } catch(error) {
       const reason=error&&error.name==='AbortError'?'车辆读取超时（20 秒）':error.message||'网络错误';
-      diag('vehicle.failed',{path,reason});
+      diag('vehicle.failed',{endpoint,reason});
       if(error&&error.name==='AbortError')throw new Error(reason);
       throw error;
     } finally {clearTimeout(timer);}

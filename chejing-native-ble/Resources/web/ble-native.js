@@ -68,7 +68,7 @@
   const phase={awaitingVersion:'等待版本消息',awaitingReader:'等待车辆随机数',awaitingPeerProof:'等待对端证明',awaitingPeerAcceptance:'等待车辆接受',signedTimeRequired:'等待服务端校时',invalidated:'本次握手已失效'}[snapshot.handshakePhase]||'未开始';
   ['账号车辆上下文：'+(bound&&validScope()?'已隔离（非所有权认证）':'等待登录及同步'),'本机合法钥匙：未配置，授权 provider 未接入','双向握手：'+phase+'；钥匙未认证','服务端校时及初始化：尚未接通','蓝牙开锁：不可用'].forEach((value,i)=>text(stageRows[i],value));
   retry.hidden=!native||contextPending||(!contextError&&(!validScope()||bound));retry.disabled=!!busy;
-  updateRows();if(native&&snapshot.state!==lastState){lastState=snapshot.state;log('bluetooth.state',{state:snapshot.state,radio:snapshot.radio,permission:snapshot.permission,found:rows.size,authenticated:false});}
+  updateRows();if(native&&snapshot.state!==lastState){lastState=snapshot.state;log('bluetooth.state',{state:snapshot.state,failureCode:snapshot.failureCode,radio:snapshot.radio,permission:snapshot.permission,found:rows.size,authenticated:false});}
  }
  function accept(value){if(!value||typeof value!=='object')return false;const incoming=typeof value.revision==='number'&&Number.isFinite(value.revision)?value.revision:null;if(incoming!==null&&incoming<nativeRevision)return false;if(incoming!==null)nativeRevision=incoming;if(value.contextBound===false)bound=false;snapshot={...value,contextBound:bound&&validScope(),authenticated:false,digitalKeyReady:false};revision++;if(['failed','connectionTimeout','unavailable','unauthorized','permissionDenied','accountExpired','suspended','transportFailed'].includes(snapshot.state)||snapshot.permissionDenied===true||snapshot.failureCode)message(snapshot.message||'蓝牙不可用，请检查电源与权限');else if(typeof snapshot.error==='string'&&snapshot.error)message(snapshot.error);render();return true;}
  function sameGeneration(value){return nativeGeneration===null||value?.contextGeneration===undefined||value.contextGeneration===nativeGeneration;}
@@ -89,9 +89,9 @@
   if(!native||busy)return;if(scope&&!validScope()){syncContext(true,true);return;}
   if(action==='connect'&&!window.confirm('确认连接你选中的蓝牙设备？普通连接不代表车辆身份或钥匙认证。'))return;
   if(action==='prepare'&&!window.confirm('准备读取配对特征并订阅通知；如系统弹出配对窗口，请核对车辆后确认。此操作不代表钥匙认证，也不会发送开锁指令。'))return;
-  const generation=contextSequence,task={id:++operation,action};busy=task;failureAction='';clearMessage();render();
+  const started=Date.now();log('bluetooth.request',{action});const generation=contextSequence,task={id:++operation,action};busy=task;failureAction='';clearMessage();render();
   try{if(['connect','prepare'].includes(action)){await contextPromise;if(generation!==contextSequence)return;if(!bound||!validScope())throw new Error('请先登录并同步车辆上下文');}
-   if(generation!==contextSequence)return;const version=revision;const value=await request('ble',{action,...extra});if(generation===contextSequence&&busy===task&&(revision===version||typeof value?.revision==='number')&&sameGeneration(value))accept(value);
+   if(generation!==contextSequence)return;const version=revision;const value=await request('ble',{action,...extra});log('bluetooth.reply',{action,ms:Date.now()-started});if(generation===contextSequence&&busy===task&&(revision===version||typeof value?.revision==='number')&&sameGeneration(value))accept(value);
   }catch(error){if(generation===contextSequence&&busy===task){failureAction=action;message(error.message||'原生蓝牙操作失败');log('bluetooth.error',{action,reason:'原生蓝牙操作失败'});}}
   finally{if(generation===contextSequence&&busy===task){busy=null;render();}}
  }

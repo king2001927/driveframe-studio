@@ -39,7 +39,7 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
       };
       window.__chejingEvent=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
       window.ChejingNative=Object.freeze({
-        version:'0.6.1',
+        version:'0.6.2',
         request:(channel,payload={})=>new Promise((resolve,reject)=>{
           const id='n'+page+'-'+(++sequence);
           const timer=setTimeout(()=>{pending.delete(id);reject(new Error('原生操作超时'));},channel==='share'?300000:30000);
@@ -203,7 +203,7 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
     private func share(_ id: String, _ payload: [String: Any]) {
         guard presentedViewController == nil else { resolve(id, error: "请先关闭当前窗口"); return }
-        guard let text = payload["text"] as? String, text.utf8.count < 524288 else { resolve(id, error: "日志内容异常"); return }
+        guard let text = payload["text"] as? String, text.utf8.count < 2097152 else { resolve(id, error: "日志内容异常"); return }
         let raw = payload["filename"] as? String ?? "chejing-diagnostics.log"
         let name = URL(fileURLWithPath: raw).lastPathComponent
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

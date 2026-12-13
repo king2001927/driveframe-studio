@@ -1,4 +1,4 @@
-name: Chejing BLE 0.6.1 system appearance
+name: Chejing BLE 0.6.2 log center
 on:
   workflow_dispatch:
 concurrency:
@@ -63,8 +63,8 @@ jobs:
           test -x "$APP/ChejingBLE"
           test -f "$APP/web/ble-native.js"
           test -f "$APP/web/ble-ui.css"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "0.6.1"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "61"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "0.6.2"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "62"
           test "$(/usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes:0' "$APP/Info.plist")" = "bluetooth-central"
           test -f "$APP/web/native-adapter.js"
           test -f "$APP/web/refresh-cycle.js"
@@ -72,12 +72,12 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' "$APP/Info.plist"
           mkdir -p build/ipa/Payload
           ditto "$APP" build/ipa/Payload/ChejingBLE.app
-          (cd build/ipa && zip -qry ../chejing-ble-test-0.6.1.ipa Payload)
-          shasum -a 256 build/chejing-ble-test-0.6.1.ipa
+          (cd build/ipa && zip -qry ../chejing-ble-test-0.6.2.ipa Payload)
+          shasum -a 256 build/chejing-ble-test-0.6.2.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ChejingBLE-unsigned-0.6.1
-          path: chejing-native-ble/build/chejing-ble-test-0.6.1.ipa
+          name: ChejingBLE-unsigned-0.6.2
+          path: chejing-native-ble/build/chejing-ble-test-0.6.2.ipa
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()

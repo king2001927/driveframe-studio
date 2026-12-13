@@ -230,14 +230,14 @@
           render(incoming,currentIndex);
           const oldTime=previously&&previously.reportedAt;
           const fresh=!!incoming.reportedAt&&(!oldTime||incoming.reportedAt>oldTime);
-          diagnostic('status.parsed',{fields:incoming.recognized,schema:window.MGFusionDiagnostics&&window.MGFusionDiagnostics.describe(window.MGFusionTelemetry.findData(raw)),reportTime:incoming.reportedAt,fuelReportTime:incoming.fuelReportedAt,rangeReportTime:incoming.rangeReportedAt,fieldSources:JSON.stringify(incoming.sources),fuelSource:incoming.fuelEndpoint,rangeSource:incoming.rangeEndpoint,changed:fresh,positionState:nextPosition.state});
+          diagnostic('status.parsed',{fields:incoming.recognized,changed:fresh});
           if(!quiet)say('已读取服务器保存的车况。上报时间见卡片；请求车辆更新请点右上角刷新。','success');
           return options.sample ? incoming : true;
         }
         diagnostic('status.empty',{schema:window.MGFusionDiagnostics&&window.MGFusionDiagnostics.describe(raw),positionState:nextPosition.state});
         $('vehicle-health').textContent = liveVehicle ? '保留上次车况' : '尚无车况';
         $('vehicle-health').className='tag tag-amber';
-        if(!quiet)say(nextPosition.state==='ready'?'已读取车辆位置，车况尚未返回可用字段。':'车辆服务暂未返回可用车况，请在「我的 → 读取诊断」导出诊断。','error');
+        if(!quiet)say(nextPosition.state==='ready'?'已读取车辆位置，车况尚未返回可用字段。':'车辆服务暂未返回可用车况，请在「我的 → 日志中心」导出诊断。','error');
         return nextPosition.state==='ready';
       } catch(error) {
         diagnostic('status.failed',{reason:error.message||'读取失败'});
@@ -439,21 +439,21 @@
       setAuthMessage(''); setAuthBusy(true);
       try {
         const base = auth.normalizeBase(authBase.value), mobile = auth.phone(authPhone.value);
-        let validation = String(authCaptcha.value || '').trim();
+        diagnostic('auth.sms',{});let validation = String(authCaptcha.value || '').trim();
         const stale = !captchaValidatedAt || Date.now() - captchaValidatedAt > 150000;
-        if (!validation || stale) validation = await openCaptcha();
-        await auth.sendCode(base, mobile, validation);
+        if (!validation || stale) {diagnostic('auth.captcha',{});validation = await openCaptcha();diagnostic('auth.verified',{});}
+        await auth.sendCode(base, mobile, validation);diagnostic('auth.sent',{});
         auth.storeBase(base); authChallenge = 'mg'; authCode.value = '';
         setAuthMessage('验证码已请求发送，请查收短信。', 'success');
         countdown(60);
-      } catch (error) { setAuthMessage(error.message || '发送失败', 'error'); }
+      } catch (error) { diagnostic('auth.sms.failed',{reason:error.message});setAuthMessage(error.message || '发送失败', 'error'); }
       finally { setAuthBusy(false); if (authChallenge) { authCode.disabled = false; authVerify.disabled = false; } }
     });
     authForm.addEventListener('submit', async event => {
       event.preventDefault(); refreshEpoch++;lastManualAt=0;setRefreshProgress(''); setAuthMessage(''); setAuthBusy(true);
       try {
         const base = auth.normalizeBase(authBase.value), mobile = auth.phone(authPhone.value);
-        const result = await auth.verify(base, mobile, authCode.value);
+        diagnostic('auth.start',{});const result = await auth.verify(base, mobile, authCode.value);
         const session = {
           subject: String(result.subject || maskedPhone(mobile)).slice(0, 100),
           token: result.token,
@@ -466,18 +466,18 @@
           expiresAt: Date.now() + 86400 * 1000
         };
         auth.storeBase(base); auth.storeSession(session); authChallenge = null; showAuthSession(session);
-        const first = result.cars && result.cars[0] ? result.cars[0] : null;
+        diagnostic('auth.ok',{});const first = result.cars && result.cars[0] ? result.cars[0] : null;
         liveVin = first ? (first.vin || first.VIN || first.vehicleVin || '') : '';
         setAuthMessage(result.cars && result.cars.length ? `登录成功，读到 ${result.cars.length} 台车。` : '登录成功。', 'success');
         if (liveVin) { await refreshLive(true); startLivePolling(60); }
         if (typeof renderAc === 'function') { renderAc(); renderQuick(); }
-        if (!liveVin) setAuthMessage('账号已登录，但未获取车辆 VIN，请导出读取诊断。', 'error');
-      } catch (error) { setAuthMessage(error.message || '验证失败', 'error'); }
+        if (!liveVin) diagnostic('auth.missing',{});if (!liveVin) setAuthMessage('账号已登录，但未获取车辆 VIN，请导出日志中心。', 'error');
+      } catch (error) { diagnostic('auth.failed',{reason:error.message});setAuthMessage(error.message || '验证失败', 'error'); }
       finally { setAuthBusy(false); }
     });
     $('auth-signout').addEventListener('click', () => {
       refreshEpoch++;lastManualAt=0;setRefreshProgress('');clearInterval(liveTimer); positionInfo = {state:'unread',point:null}; liveVin = ''; liveVehicle = null; selectVehicle(); renderQuick(); renderAc(); renderLocation();
-      window.dispatchEvent(new Event('chejing-signout')); auth.clearSession(); authChallenge = null; authCode.value = ''; clearInterval(resendTimer);
+      diagnostic('auth.signout',{});window.dispatchEvent(new Event('chejing-signout')); auth.clearSession(); authChallenge = null; authCode.value = ''; clearInterval(resendTimer);
       authSend.textContent = '发送验证码'; showAuthSession(null); setAuthMessage('已退出登录。'); setAuthBusy(false);
     });
   } else {
@@ -522,13 +522,13 @@
     if (!session || !session.token) { activate(tabs.indexOf($('tab-mine')), true); setAuthMessage('登录状态已失效，请重新登录。', 'error'); return; }
     acBusy = true; renderAc();
     try {
-      await auth.acCommand(auth.loadBase(), session.token, liveVin, action);
+      diagnostic('control.request',{action});await auth.acCommand(auth.loadBase(), session.token, liveVin, action);diagnostic('control.submitted',{action});
       pushOp(label, true);
       setAuthMessage(`${label}已下发。`, 'success');
       if (acState) acState.textContent = '指令已提交 · 等待车辆同步';
       setTimeout(() => refreshLive(true), 1500);
     } catch (error) {
-      pushOp(`${label}失败`, false);
+      diagnostic('control.failed',{action,reason:error.message});pushOp(`${label}失败`, false);
       setAuthMessage(`${label}失败：${error.message || '未知错误'}`, 'error');
     } finally { acBusy = false; renderAc(); }
   }
@@ -615,13 +615,13 @@
     if (btn && btn.node.classList.contains('is-busy')) return;
     if (btn) btn.node.classList.add('is-busy');
     try {
-      await auth.acCommand(auth.loadBase(), session.token, liveVin, action);
+      diagnostic('control.request',{action});await auth.acCommand(auth.loadBase(), session.token, liveVin, action);diagnostic('control.submitted',{action});
       pushOp(label, true);
       notify('result', `${label}已下发`, true);
       setAuthMessage(`${label}已下发，等待车辆回执。`, 'success');
       setTimeout(() => refreshLive(true), 1500);
     } catch (error) {
-      pushOp(`${label}失败`, false);
+      diagnostic('control.failed',{action,reason:error.message});pushOp(`${label}失败`, false);
       notify('alert', `${label}失败：${error.message || '未知错误'}`, false);
       setAuthMessage(`${label}失败：${error.message || '未知错误'}`, 'error');
     } finally {

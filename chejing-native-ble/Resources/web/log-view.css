@@ -1,0 +1,10 @@
+#mine-body>.card,#mine-body>#account,#mine-body>.energy-details{margin-bottom:12px}
+#open-logs{display:flex;align-items:center;text-align:left;gap:12px;width:100%;color:var(--ink)}#open-logs strong{display:block;font-size:16px}#open-logs .icon:last-child{margin-left:auto;color:var(--blue)}
+#log-center h3{font-size:15px}#log-center p,#log-center small,#log-center time{font-size:12px;color:var(--muted);line-height:1.55;overflow-wrap:anywhere}#log-center p:not(:empty){margin-top:7px}
+.log-line,.log-entry>div{display:flex;justify-content:space-between;align-items:center}.log-line:first-child{margin-bottom:8px}#log-center>.log-line{margin:10px 0 16px}#log-center h2{font-size:19px}
+.log-grid,.log-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}.log-actions{grid-template-columns:1fr 1fr;margin-bottom:0}
+#log-center :is(input,select,button){min-width:0;font-size:13px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);padding:0 5px;height:42px}#log-center input{width:100%;font-size:16px;padding-left:12px}
+#log-center button[aria-pressed=true],#log-center #diag-share{border-color:#2069ce;background:#2069ce;color:white}
+#log-center .log-line button{background:none;color:var(--blue);border:0;font-size:14px;height:34px;padding:0}#log-center #diag-clear{color:#e35750}
+#log-center #diag-copy,#log-center #log-more{color:var(--blue);background:#367dff17}
+.log-entry{background:var(--card);border:1px solid var(--line);border-radius:17px;margin:10px 0;padding:15px;overflow-wrap:anywhere}.log-entry b{font-size:12px;color:var(--blue)}.log-entry h3{margin:9px 0 5px}.log-entry[data-level=error] b{color:#e35750}.log-entry[data-level=detail] b{color:var(--muted)}#log-list>p{text-align:center;padding:19px 8px}

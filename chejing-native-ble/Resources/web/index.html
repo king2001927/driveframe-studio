@@ -12,11 +12,11 @@
   <link rel="stylesheet" href="ble-ui.css?v=0600">
   <script defer src="logic.js?v=0600"></script>
   <script defer src="mgsign.js?v=0600"></script>
-  <script src="diagnostics.js?v=060four" defer></script><script src="telemetry.js?v=060s1" defer></script><script src="native-adapter.js?v=0600" defer></script><script defer src="auth.js?v=0600"></script>
+  <script src="diagnostics.js?v=062" defer></script><script src="telemetry.js?v=060s1" defer></script><script src="native-adapter.js?v=0600" defer></script><script defer src="auth.js?v=062"></script>
   <link rel="stylesheet" href="vehicle-status.css?v=060s1">
   <link rel="stylesheet" href="appearance.css?v=061">
-  <script src="refresh-cycle.js?v=0600" defer></script><script defer src="vehicle-status.js?v=060s1"></script><script defer src="app.js?v=060four"></script>
-<script defer src="dark-ui.js?v=060four"></script><script src="ble-native.js?v=0600clean" defer></script></head>
+  <script src="refresh-cycle.js?v=0600" defer></script><script defer src="vehicle-status.js?v=060s1"></script><script defer src="app.js?v=062"></script>
+<script defer src="dark-ui.js?v=062"></script><script src="ble-native.js?v=062" defer></script><script defer src="log-view.js?v=062"></script><link rel="stylesheet" href="log-view.css?v=062"></head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
     <symbol id="i-mark" viewbox="0 0 24 24"><path d="M3 14 8 5h5l-5 9zm8 5 5-9h5l-5 9z" fill="currentColor" stroke="none"></path></symbol>
@@ -91,7 +91,7 @@
       </article>
 
       <a id="open-map" class="jump primary" hidden>在地图中打开</a></section><section id="mine" role="tabpanel" aria-labelledby="tab-mine" tabindex="0" hidden>
-      <div class="page-heading"><h2>我的</h2><p>账号、外观与通知</p></div>
+      <div id="mine-body"><div class="page-heading"><h2>我的</h2><p>账号、外观与通知</p></div>
       <article class="card appearance">
         <div class="appearance-title"><h2 id="appearance-label">外观</h2><span id="appearance-now" role="status"></span></div>
         <div class="appearance-picker" role="group" aria-labelledby="appearance-label">
@@ -99,7 +99,7 @@
           <button type="button" data-mode="light"><i></i>浅色</button>
           <button type="button" data-mode="dark"><i></i>深色</button>
         </div>
-      </article><div id="account">
+      </article><button type="button" class="card" id="open-logs"><span class="badge"><svg class="icon"><use href="#i-sliders"></use></svg></span><span><strong>日志中心</strong><small id="diag-count" class="explain"></small></span><svg class="icon"><use href="#i-chevron"></use></svg></button><div id="account">
       <article class="card auth-card">
         <div class="card-title"><span class="badge"><svg class="icon"><use href="#i-lock"></use></svg></span><div><h2>主账号短信登录</h2><p>登录或更新主账号凭证 · 蓝牙身份与离线数据不受影响</p></div></div>
         <form id="auth-form" novalidate>
@@ -139,14 +139,24 @@
         <div id="notice-list" class="op-log"><p class="empty">暂无通知</p></div>
       </article>
 
-      <article class="card" id="read-diagnostics"><div class="card-title"><span class="badge"><svg class="icon"><use href="#i-sliders"></use></svg></span><div><h2>读取诊断</h2><p>版本 0.6.1 后台蓝牙恢复测试版 · 自动控制未启用</p></div></div><p id="diag-count" class="explain">尚无读取记录</p><div class="diag-actions"><button type="button" class="jump" id="diag-share">分享诊断</button><button type="button" class="jump" id="diag-copy">复制</button><button type="button" class="jump" id="diag-clear">清空</button></div><textarea id="diag-export" class="diag-export" readonly hidden aria-label="脱敏诊断内容"></textarea><p class="explain">账号令牌、手机号、验证码、VIN 和位置值均省略。读取诊断不会发送车辆控制指令。</p></article><details id="energy" class="energy-details">
+      <details id="energy" class="energy-details">
       <summary><svg class="icon" aria-hidden="true"><use href="#i-energy"></use></svg><span>能耗分析</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></summary><div class="energy-lead"><div><p class="hero-kicker"><span></span> SAMPLE / ENERGY</p><h2>能耗分析</h2><p id="energy-car"></p></div><span class="tag-dark">只读样本</span></div>
       <div class="energy-board">
         <article class="card"><div class="card-title"><span class="badge"><svg class="icon"><use href="#i-energy"></use></svg></span><div><h3>区间能耗</h3><p id="distance"></p></div></div><div class="metrics" id="metrics"></div><p class="explain">按两次里程与电量或油量的变化估算，不代表真实驾驶表现。</p></article>
         <article class="card"><div class="card-title"><span class="badge"><svg class="icon"><use href="#i-grid"></use></svg></span><div><h3>快照对比</h3><p>两个采样点，不是连续历史趋势</p></div></div><div id="snapshots" class="snapshots"></div></article>
       </div>
     </details>
-    </section>
+    </div><div id="log-center" hidden>
+<div class="log-line"><button type="button" id="log-back">‹ 我的</button><h2>日志中心</h2><small>0.6.2</small></div>
+<article class="card"><h3>记录模式</h3><div class="log-grid" role="group" aria-label="记录模式"><button data-logmode="error">仅错误</button><button data-logmode="standard">标准</button><button data-logmode="detail">详细</button></div><p id="mode-hint"></p><p>仅影响新记录。本机保留最近 2,000 条，不自动上传。</p></article>
+<article class="card"><div class="log-line"><h3>日志筛选</h3><button id="log-reset">重置</button></div><input id="log-search" type="search" aria-label="搜索日志" placeholder="搜索关键词，例如：蓝牙、超时" maxlength="80">
+<div class="log-grid"><select aria-label="分类" id="log-type"><option value="">全部分类</option><option>登录</option><option>接口</option><option>车况</option><option>车控</option><option>蓝牙</option></select><select id="log-level" aria-label="级别"><option value="">全部级别</option><option value="error">错误</option><option value="normal">常规</option><option value="detail">详细</option></select><select id="log-time" aria-label="时间范围"><option value="">全部时间</option><option value="1">近 1 小时</option><option value="24">近 24 小时</option><option value="168">近 7 天</option><option value="720">近 30 天</option></select></div>
+<div class="log-line"><small id="log-total"></small><button id="diag-clear">清空全部</button></div>
+<div class="log-actions"><button id="diag-share">分享筛选结果</button><button id="diag-copy">复制结果</button></div>
+<p id="log-feedback" role="status"></p><textarea id="diag-export" class="diag-export" readonly hidden aria-label="脱敏日志"></textarea></article>
+<div id="log-list"></div><button id="log-more" class="jump" hidden>加载更多</button>
+</div>
+</section>
     
   
   <nav class="dock" role="tablist" aria-label="主导航"><button class="dock-item" id="tab-dash" role="tab" aria-selected="true" aria-controls="dashboard" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg></i><span>首页</span></button><button class="dock-item" id="tab-keys" role="tab" aria-selected="false" aria-controls="keys" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg></i><span>钥匙</span></button><button class="dock-item" id="tab-location" role="tab" aria-selected="false" aria-controls="location" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-location"></use></svg></i><span>位置</span></button><button class="dock-item" id="tab-mine" role="tab" aria-selected="false" aria-controls="mine" type="button"><i><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg></i><span>我的</span></button></nav></main></body>

@@ -140,7 +140,7 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                 "automaticActionsEnabled": false]
         for (key, value) in securityContext.publicStatus() { result[key] = value }
         result["revision"] = snapshotRevision
-        result["nativeVersion"] = "0.6.1"
+        result["nativeVersion"] = "0.6.2"
         result["handshakePhase"] = handshake.phase
         result["handshakeCoreImplemented"] = true
         return result
