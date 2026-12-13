@@ -309,9 +309,3 @@
 	};
 	rootObject = A00000000000000000000071 /* Project object */;
 }
-
-		};
-/* End XCConfigurationList section */
-	};
-	rootObject = A00000000000000000000071 /* Project object */;
-}
