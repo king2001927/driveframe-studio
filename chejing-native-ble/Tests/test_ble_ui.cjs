@@ -21,7 +21,7 @@ function fixture(options={}){
  let now=1700000000000,serial=0,generation=0,handler=null,session={accountToken:'SYNTHETIC-TOKEN-A',vin:'SYNTHETIC-VIN-A',expiresAt:now+60000};
  const timers=new Map(),calls=[],events={},devents={},doc={hidden:false,activeElement:null};
  const make=tag=>new Element(tag,doc),body=make('body'),card=make('article');body.append(card);
- const ids=['ble-state','ble-note','ble-connect','ble-stop','ble-disconnect','ble-prepare','ble-devices','ble-passive','ble-leave','ble-auth-status','ble-auth-stages','ble-settings','ble-open-mgcontrol','auth-message'];
+ const ids=['ble-state','ble-note','ble-background-status','ble-connect','ble-stop','ble-disconnect','ble-prepare','ble-devices','ble-passive','ble-leave','ble-auth-status','ble-auth-stages','ble-settings','ble-open-mgcontrol','auth-message'];
  for(const name of ids){const el=make(name.includes('connect')||name==='ble-prepare'?'button':'div');el.id=name;(name==='auth-message'?body:card).append(el);}
  function lookup(root,name){if(root.id===name)return root;for(const c of root.children){const result=lookup(c,name);if(result)return result;}return null;}
  Object.assign(doc,{getElementById:name=>lookup(body,name),createElement:make,createTextNode:value=>{const n=make('#text');n.textContent=value;return n;},addEventListener:(name,fn)=>(devents[name]??=[]).push(fn)});

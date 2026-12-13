@@ -29,13 +29,13 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.5.1</string>
+	<string>0.6.0</string>
 	<key>CFBundleSupportedPlatforms</key>
 	<array>
 		<string>iPhoneOS</string>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>51</string>
+	<string>60</string>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
 	<key>LSRequiresIPhoneOS</key>
@@ -79,9 +79,13 @@
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>用于扫描和连接你选择的车辆蓝牙设备，检测协议传输。此测试版尚未接通数字钥匙授权与开锁。</string>
+	<string>用于连接你手动选择的车辆蓝牙设备，并接收系统提供的后台蓝牙事件；本版本仅尝试恢复手动连接，不持续测距、不自动开锁或锁车。数字钥匙授权仍未接通。</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>用于车辆蓝牙设备连接。</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>mgcontrol</string>

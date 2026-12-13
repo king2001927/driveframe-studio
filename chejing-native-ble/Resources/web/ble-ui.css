@@ -1,4 +1,4 @@
-/* 0.5.1 BLE page: loaded after dark.css. */
+/* 0.6.0 BLE page: loaded after dark.css. */
 .ble-readiness{margin:10px 0;padding:11px 12px;border:1px solid #384b67;border-radius:12px;background:#17263b;color:#bdd3ef;font-size:12px;line-height:1.8;overflow-wrap:anywhere}
 .ble-error{margin:10px 0;padding:11px 12px;border:1px solid #8e5946;border-radius:12px;background:#35241f;color:#ffd2bf;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
 .ble-filters{display:grid;gap:12px;margin:16px 0 10px;padding:12px;background:#141e2e;border:1px solid #334057;border-radius:14px}

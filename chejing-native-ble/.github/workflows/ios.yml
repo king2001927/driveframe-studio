@@ -1,4 +1,4 @@
-name: Chejing BLE 0.5.1 stability IPA
+name: Chejing BLE 0.6.0 proximity background
 on:
   workflow_dispatch:
 concurrency:
@@ -7,7 +7,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: chejing-native-ble
@@ -40,6 +40,11 @@ jobs:
           set -euo pipefail
           swiftc -parse-as-library Sources/BLESecurityContext.swift Sources/BLEDiscoveryPolicy.swift Sources/BridgeRequestRegistry.swift Tests/BLELifecycleSmoke.swift -o build/ble-lifecycle-test
           build/ble-lifecycle-test | tee build/lifecycle-results.txt
+      - name: Compile and run proximity policy safety tests
+        run: |
+          set -euo pipefail
+          swiftc -parse-as-library Sources/BLEProximityEngine.swift Tests/BLEProximityEngineSmoke.swift -o build/ble-proximity-test
+          build/ble-proximity-test | tee build/proximity-results.txt
       - name: Validate Web scripts and Bluetooth UI
         run: |
           set -euo pipefail
@@ -58,20 +63,21 @@ jobs:
           test -x "$APP/ChejingBLE"
           test -f "$APP/web/ble-native.js"
           test -f "$APP/web/ble-ui.css"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "0.5.1"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "51"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "0.6.0"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "60"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes:0' "$APP/Info.plist")" = "bluetooth-central"
           test -f "$APP/web/native-adapter.js"
           test -f "$APP/web/refresh-cycle.js"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' "$APP/Info.plist"
           mkdir -p build/ipa/Payload
           ditto "$APP" build/ipa/Payload/ChejingBLE.app
-          (cd build/ipa && zip -qry ../chejing-ble-test-0.5.1.ipa Payload)
-          shasum -a 256 build/chejing-ble-test-0.5.1.ipa
+          (cd build/ipa && zip -qry ../chejing-ble-test-0.6.0.ipa Payload)
+          shasum -a 256 build/chejing-ble-test-0.6.0.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ChejingBLE-unsigned-0.5.1
-          path: chejing-native-ble/build/chejing-ble-test-0.5.1.ipa
+          name: ChejingBLE-unsigned-0.6.0
+          path: chejing-native-ble/build/chejing-ble-test-0.6.0.ipa
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
@@ -83,5 +89,6 @@ jobs:
             chejing-native-ble/build/auth-results.txt
             chejing-native-ble/build/authorization-results.txt
             chejing-native-ble/build/lifecycle-results.txt
+            chejing-native-ble/build/proximity-results.txt
             chejing-native-ble/build/ui-results.txt
           if-no-files-found: ignore

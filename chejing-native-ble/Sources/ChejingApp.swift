@@ -39,7 +39,7 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
       };
       window.__chejingEvent=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
       window.ChejingNative=Object.freeze({
-        version:'0.5.1',
+        version:'0.6.0',
         request:(channel,payload={})=>new Promise((resolve,reject)=>{
           const id='n'+page+'-'+(++sequence);
           const timer=setTimeout(()=>{pending.delete(id);reject(new Error('原生操作超时'));},channel==='share'?300000:30000);

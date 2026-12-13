@@ -15,7 +15,7 @@
  list.setAttribute('aria-live','off');const empty=node('p','ble-empty','explain');list.append(empty);
  const stageBox=$('ble-auth-stages'),stageRows=[];
  if(stageBox){while(stageBox.firstChild)stageBox.removeChild(stageBox.firstChild);const lead=node('p'),ol=node('ol');text(lead,'参考协议：MGControl 0.92.1（137）');for(let i=0;i<5;i++){const li=node('li');stageRows.push(li);ol.append(li);}stageBox.append(lead,ol);}
- const labels={idle:'未连接',waitingForBluetooth:'等待系统授权',scanning:'扫描中',connecting:'连接中',discovering:'检测车辆服务',linked:'蓝牙已连接 · 钥匙未认证',pairing:'建立协议传输 · 钥匙未认证',transportReady:'传输就绪 · 钥匙未认证',disconnecting:'断开中',failed:'连接失败',connectionTimeout:'连接超时',unavailable:'蓝牙不可用',unauthorized:'未授予蓝牙权限',permissionDenied:'未授予蓝牙权限',accountExpired:'账号会话已过期',suspended:'蓝牙操作已暂停',transportFailed:'协议传输失败 · 钥匙未认证'};
+ const labels={backgroundConnected:'锁屏后台保留连接',idle:'未连接',waitingForBluetooth:'等待系统授权',scanning:'扫描中',connecting:'连接中',discovering:'检测车辆服务',linked:'蓝牙已连接 · 钥匙未认证',pairing:'建立协议传输 · 钥匙未认证',transportReady:'传输就绪 · 钥匙未认证',disconnecting:'断开中',failed:'连接失败',connectionTimeout:'连接超时',unavailable:'蓝牙不可用',unauthorized:'未授予蓝牙权限',permissionDenied:'未授予蓝牙权限',accountExpired:'账号会话已过期',suspended:'蓝牙操作已暂停',transportFailed:'协议传输失败 · 钥匙未认证'};
  const rows=new Map(),seen=new Map();let order=0,snapshot={state:'idle',devices:[]},scope=null,contextSequence=0,contextPromise=Promise.resolve(),contextPending=false,bound=false,nativeGeneration=null,revision=0,nativeRevision=-1,busy=null,operation=0,expiryTimer,tickTimer,lastState='',failureAction='',contextError=false;
  const log=(event,detail)=>window.MGFusionDiagnostics?.add(event,detail);
  function message(value){text(errorBox,String(value||'原生蓝牙操作失败'));errorBox.hidden=false;}
@@ -57,6 +57,7 @@
   const denied=snapshot.permissionDenied===true||['denied','restricted','permissionDenied'].includes(snapshot.permission)||['unauthorized','permissionDenied'].includes(snapshot.state);
   const permission=denied?'未授权':snapshot.permission==='allowed'?'已授权':snapshot.permission==='notDetermined'?'待系统询问':'待系统报告';
   text(status,`${validScope()?(contextPending?'登录：同步中':bound?'登录：已登录，车辆上下文已隔离':'登录：等待同步'):'登录：未登录或会话已过期'} · 蓝牙电源：${native?radio:'不可用'} · 权限：${native?permission:'网页无权限接口'} · 钥匙：未认证`);
+  text($('ble-background-status'),native?(snapshot.appActive===false&&snapshot.backgroundConnected?'锁屏后台：iOS 已保留手动连接并等待系统蓝牙事件；不保证持续测距':'锁屏后台：等待原生连接状态；用户强退后不会自动重启'):'锁屏后台：仅原生 App 可用');
   scan.disabled=!native||!!busy||contextPending||snapshot.scanning===true||snapshot.scanRequested===true||linked()||working()||dropping();
   const remaining=typeof snapshot.scanRemaining==='number'&&Number.isFinite(snapshot.scanRemaining)?`（剩余 ${Math.max(0,Math.ceil(snapshot.scanRemaining))} 秒）`:'';
   text(scan,busy?.action==='scan'?'请求扫描中…':snapshot.scanning?'扫描中'+remaining:snapshot.scanRequested?'等待蓝牙授权或电源':'扫描附近设备');stop.disabled=!native||!!busy||!(snapshot.scanning||snapshot.scanRequested||snapshot.state==='waitingForBluetooth');

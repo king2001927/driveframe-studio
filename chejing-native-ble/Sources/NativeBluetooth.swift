@@ -1,5 +1,6 @@
 import Foundation
 import CoreBluetooth
+import UIKit
 
 // No key material, authentication commands or arbitrary GATT writes cross this bridge.
 final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
@@ -13,8 +14,15 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         var services: [String]
     }
     var onEvent: (([String: Any]) -> Void)?
+    private static let restorationIdentifier = "app.mgfusion.bletest.central"
+    private static let restoreDeviceKey = "chejing.ble.restore.peripheral"
+    private static let restoreAccountKey = "chejing.ble.restore.account"
+    private static let restoreVehicleKey = "chejing.ble.restore.vehicle"
+    private static let restoreExpiryKey = "chejing.ble.restore.expiry"
     private let securityContext = BLESecurityContext()
     private let handshake = BLEHandshakeDriver()
+    private var pendingRestoredPeripherals: [CBPeripheral] = []
+    private var appIsActive = true
     private var connectionID: UUID?
     private var central: CBCentralManager?
     private var devices: [UUID: Device] = [:]
@@ -42,9 +50,15 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
 
     override init() {
         super.init()
-        maintenanceTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.maintain() }
+        _ = manager() // register the stable restoration identifier at app launch
+        startMaintenance()
     }
     deinit { scanTimer?.invalidate(); connectionTimer?.invalidate(); inspectionTimer?.invalidate(); maintenanceTimer?.invalidate() }
+    private func startMaintenance() {
+        guard maintenanceTimer == nil else { return }
+        maintenanceTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.maintain() }
+    }
+    private func stopMaintenance() { maintenanceTimer?.invalidate(); maintenanceTimer = nil }
     private func maintain() {
         guard ensureContext() else { return }
         let tick = ProcessInfo.processInfo.systemUptime
@@ -52,13 +66,15 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
             stopScan(); linkState = "unavailable"; failureCode = "bluetoothWaitTimeout"
             message = "等待蓝牙开启已超时；开启蓝牙后请重新扫描"; publish(); return
         }
-        if let peripheral = selected, peripheral.state == .connected, transport == nil, tick - lastRSSIRequest >= 4 {
+        if appIsActive, let peripheral = selected, peripheral.state == .connected, transport == nil, tick - lastRSSIRequest >= 4 {
             lastRSSIRequest = tick; peripheral.readRSSI()
         }
         if scanRequested || selected != nil { publish(false) }
     }
     @discardableResult private func ensureContext() -> Bool {
         if securityContext.expireIfNeeded() {
+            UserDefaults.standard.removeObject(forKey: Self.restoreDeviceKey)
+            pendingRestoredPeripherals.removeAll()
             devices.removeAll()
             stopScan(); disconnect(reason: "登录会话已过期，蓝牙连接已清理，请重新登录", code: "sessionExpired", state: "accountExpired")
             return false
@@ -67,7 +83,7 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     }
     private func manager() -> CBCentralManager {
         if let central { return central }
-        let manager = CBCentralManager(delegate: self, queue: .main, options: [CBCentralManagerOptionShowPowerAlertKey: true])
+        let manager = CBCentralManager(delegate: self, queue: .main, options: [CBCentralManagerOptionShowPowerAlertKey: false, CBCentralManagerOptionRestoreIdentifierKey: Self.restorationIdentifier])
         central = manager
         return manager
     }
@@ -118,10 +134,13 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                 "failureCode": failureCode.map { $0 as Any } ?? NSNull(),
                 "message": message, "authenticated": false, "digitalKeyReady": false,
                 "compatibleGATT": inspectionComplete && !inspectionFailed && compatibleServices == 1, "characteristics": detectedCharacteristics,
-                "linkConnected": selected?.state == .connected, "protocolReady": linkState == "transportReady"]
+                "linkConnected": selected?.state == .connected, "protocolReady": linkState == "transportReady",
+                "appActive": appIsActive, "backgroundEventsEnabled": true,
+                "backgroundConnected": !appIsActive && selected?.state == .connected,
+                "automaticActionsEnabled": false]
         for (key, value) in securityContext.publicStatus() { result[key] = value }
         result["revision"] = snapshotRevision
-        result["nativeVersion"] = "0.5.1"
+        result["nativeVersion"] = "0.6.0"
         result["handshakePhase"] = handshake.phase
         result["handshakeCoreImplemented"] = true
         return result
@@ -134,11 +153,26 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     }
     func setContext(account: String?, vehicle: String?, expiresAt: Date?) throws {
         do {
+            let defaults = UserDefaults.standard
+            let sameRestorationScope = account != nil && vehicle != nil &&
+                account == defaults.string(forKey: Self.restoreAccountKey) &&
+                vehicle == defaults.string(forKey: Self.restoreVehicleKey)
             let changed = try securityContext.update(account: account, vehicle: vehicle, expiresAt: expiresAt)
-            if changed {
+            if changed && !sameRestorationScope {
+                defaults.removeObject(forKey: Self.restoreDeviceKey)
                 stopScan(); disconnect(reason: account == nil ? "账号已退出，旧蓝牙连接已清理" : "账号或车辆已变化，旧蓝牙连接已清理")
                 devices.removeAll()
             }
+            if let account, let vehicle {
+                defaults.set(account, forKey: Self.restoreAccountKey)
+                defaults.set(vehicle, forKey: Self.restoreVehicleKey)
+            } else {
+                defaults.removeObject(forKey: Self.restoreAccountKey)
+                defaults.removeObject(forKey: Self.restoreVehicleKey)
+                defaults.removeObject(forKey: Self.restoreDeviceKey)
+                pendingRestoredPeripherals.removeAll()
+            }
+            restorePendingConnectionIfEligible()
             publish()
         } catch {
             stopScan(); disconnect(reason: "账号车辆上下文无效，旧连接已清理", code: "invalidContext"); devices.removeAll(); publish()
@@ -192,6 +226,7 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         resetInspection()
         if let old = selected { disconnectingIDs.insert(old.identifier); central?.cancelPeripheralConnection(old) }
         selected = device.peripheral; device.peripheral.delegate = self
+        UserDefaults.standard.set(uuid.uuidString, forKey: Self.restoreDeviceKey)
         linkState = "connecting"; message = "正在建立蓝牙链路，尚未进行钥匙认证"
         central?.connect(device.peripheral, options: nil)
         connectionTimer?.invalidate()
@@ -200,6 +235,7 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
             self.selected = nil
             self.disconnectingIDs.insert(peripheral.identifier)
             self.central?.cancelPeripheralConnection(peripheral)
+            UserDefaults.standard.removeObject(forKey: Self.restoreDeviceKey)
             self.resetInspection(); self.linkState = "connectionTimeout"; self.failureCode = "connectionTimeout"; self.message = "蓝牙连接超时，请靠近车辆后重新扫描"; self.publish()
         }
         publish()
@@ -208,15 +244,99 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         connectionTimer?.invalidate(); connectionTimer = nil
         let previous = selected
         selected = nil
+        UserDefaults.standard.removeObject(forKey: Self.restoreDeviceKey)
         resetInspection()
         if let peripheral = previous { disconnectingIDs.insert(peripheral.identifier); central?.cancelPeripheralConnection(peripheral) }
         linkState = state; message = reason; failureCode = code; publish()
     }
-    func suspend() { stopScan(); disconnect(reason: "应用已进入后台，已停止扫描并断开连接", code: "background", state: "suspended") }
-    func resume() { _ = ensureContext(); publish() }
+    func suspend() {
+        appIsActive = false
+        stopScan()
+        connectionTimer?.invalidate(); connectionTimer = nil
+        inspectionTimer?.invalidate(); inspectionTimer = nil
+        stopMaintenance()
+        linkState = selected?.state == .connected ? "backgroundConnected" : "suspended"
+        message = selected?.state == .connected
+            ? "应用在后台保留手动连接，iOS 仅提供事件驱动回调；尚无距离自动锁控"
+            : "应用已进入后台；没有可恢复的已连接外设"
+        publish()
+    }
+    func resume() {
+        appIsActive = true
+        startMaintenance()
+        _ = ensureContext()
+        if let peripheral = selected, [.connected, .connecting].contains(peripheral.state) {
+            peripheral.delegate = self
+            if peripheral.state == .connected {
+                if transport == nil {
+                    if !inspectionComplete {
+                        resetInspection(); linkState = "discovering"
+                        message = "前台恢复后重新检测车辆服务；钥匙尚未认证"
+                        scheduleRestoreInspection(for: peripheral); peripheral.discoverServices(nil)
+                    } else { linkState = "linked"; message = "后台连接已恢复；钥匙尚未认证" }
+                }
+            } else {
+                linkState = "connecting"; message = "正在完成先前手动发起的蓝牙连接"
+            }
+        } else if selected != nil { selected = nil; resetInspection(); linkState = "idle" }
+        restorePendingConnectionIfEligible()
+        publish()
+    }
+    private func restorePendingConnectionIfEligible() {
+        guard central?.state == .poweredOn, securityContext.scope != nil,
+              selected == nil else { return }
+        let defaults = UserDefaults.standard
+        guard let expected = defaults.string(forKey: Self.restoreDeviceKey),
+              let expectedID = UUID(uuidString: expected),
+              defaults.string(forKey: Self.restoreAccountKey) != nil,
+              defaults.string(forKey: Self.restoreVehicleKey) != nil else {
+            pendingRestoredPeripherals.removeAll(); return
+        }
+        if pendingRestoredPeripherals.isEmpty {
+            pendingRestoredPeripherals = central?.retrievePeripherals(withIdentifiers: [expectedID]) ?? []
+        }
+        guard let peripheral = pendingRestoredPeripherals.first(where: { $0.identifier == expectedID }) else { return }
+        pendingRestoredPeripherals.removeAll()
+        selected = peripheral; peripheral.delegate = self
+        connectionTimer?.invalidate(); resetInspection(); failureCode = nil
+        switch peripheral.state {
+        case .connected:
+            linkState = "discovering"
+            message = "iOS 已恢复此前手动连接的外设，正在重新检测服务；不会启动钥匙握手或自动锁控"
+            scheduleRestoreInspection(for: peripheral)
+            peripheral.discoverServices(nil)
+        case .connecting:
+            linkState = "connecting"; message = "iOS 正在恢复此前手动发起的蓝牙连接；不会启动钥匙握手或自动锁控"
+        case .disconnected:
+            linkState = "connecting"; message = "正在重连此前手动选择的外设；钥匙认证与自动锁控未启用"
+            central?.connect(peripheral, options: nil)
+        @unknown default:
+            selected = nil; defaults.removeObject(forKey: Self.restoreDeviceKey)
+            linkState = "idle"; message = "无法恢复外设状态，请手动扫描连接"
+        }
+        publish()
+    }
+    private func scheduleRestoreInspection(for peripheral: CBPeripheral) {
+        inspectionTimer?.invalidate(); inspectionTimer = nil
+        guard appIsActive else { return }
+        inspectionTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self, weak peripheral] _ in
+            guard let self, let peripheral, self.selected?.identifier == peripheral.identifier, self.linkState == "discovering" else { return }
+            self.inspectionFailed = true; self.failureCode = "serviceTimeout"; self.finishInspection()
+        }
+    }
+    func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+        pendingRestoredPeripherals = Array(restored.prefix(8))
+        for peripheral in pendingRestoredPeripherals { peripheral.delegate = self }
+        message = restored.isEmpty ? "iOS 蓝牙状态恢复未提供外设" : "iOS 正在恢复已手动选择的蓝牙外设"
+        restorePendingConnectionIfEligible(); publish()
+    }
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         guard ensureContext() else { return }
-        if central.state == .poweredOn && scanRequested { scanNow(); return }
+        if central.state == .poweredOn {
+            if scanRequested { scanNow(); return }
+            restorePendingConnectionIfEligible(); publish(); return
+        }
         if central.state != .poweredOn {
             connectionTimer?.invalidate(); connectionTimer = nil
             scanTimer?.invalidate(); scanTimer = nil; scanDeadline = nil
@@ -267,6 +387,7 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         disconnectingIDs.remove(peripheral.identifier)
         guard peripheral.identifier == selected?.identifier else { return }
         connectionTimer?.invalidate(); selected = nil
+        UserDefaults.standard.removeObject(forKey: Self.restoreDeviceKey)
         resetInspection()
         linkState = "failed"; failureCode = "connectionFailed"; message = "蓝牙连接失败，请靠近车辆并重试"; publish()
     }
@@ -274,7 +395,7 @@ final class NativeBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         disconnectingIDs.remove(peripheral.identifier)
         guard peripheral.identifier == selected?.identifier else { return }
         connectionTimer?.invalidate(); connectionTimer = nil
-        selected = nil; resetInspection(); linkState = "idle"; failureCode = error == nil ? nil : "peerDisconnected"; message = error == nil ? "车辆已断开蓝牙链路" : "蓝牙链路异常断开，请重新扫描"; publish()
+        selected = nil; UserDefaults.standard.removeObject(forKey: Self.restoreDeviceKey); resetInspection(); linkState = "idle"; failureCode = error == nil ? nil : "peerDisconnected"; message = error == nil ? "车辆已断开蓝牙链路" : "蓝牙链路异常断开，请重新扫描"; publish()
     }
     private func resetInspection() {
         inspectionTimer?.invalidate(); inspectionTimer = nil
