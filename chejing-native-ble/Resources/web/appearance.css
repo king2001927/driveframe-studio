@@ -1,0 +1,36 @@
+.appearance-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}
+.appearance-title h2{font-size:16px}.appearance-title span{font-size:12px;color:var(--muted)}
+.appearance-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.appearance-picker button{display:grid;justify-items:center;align-content:center;gap:9px;color:var(--ink);background:var(--bg);border:1px solid var(--line);padding:12px 0 10px;border-radius:15px;font-size:13px}
+.appearance-picker i{width:46px;height:34px;display:block;border:1px solid #8092ad66;border-radius:8px;background:linear-gradient(90deg,#f8fbff 50%,#172033 50%);position:relative}
+.appearance-picker [data-mode=light] i{background:#fff}.appearance-picker [data-mode=dark] i{background:#172033}
+.appearance-picker i:after,.appearance-picker i:before{content:'';position:absolute;left:6px;top:6px;height:5px;width:12px;border-radius:4px;background:#5096fc}
+.appearance-picker i:after{top:17px;width:31px;height:8px;background:#8da5c75c}
+.appearance-picker button[aria-pressed=true]{color:var(--blue);font-weight:600;border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:#428eff1a}
+:root[data-theme=light]{color-scheme:light;--bg:#f2f6fb;--card:#fff;--card2:#f2f6fc;--ink:#15253d;--muted:#536884;--blue:#1265ca;--line:#dde6f2;--orange:#b85b00;--pale:#e7f1ff}
+[data-theme=light] body{background:radial-gradient(ellipse at 50% 5%,#dcecff,transparent 35%),var(--bg)}
+[data-theme=light] :is(.card,.home-actions,.status-tile,.energy-details,.round-icon){background:#fff;box-shadow:0 4px 17px #224b8010}
+[data-theme=light] .car-glow{background:radial-gradient(ellipse,#8cbbf659,transparent 70%)}
+[data-theme=light] .hero-art{filter:drop-shadow(0 12px 12px #10295126)}
+[data-theme=light] :is(.round-icon:last-child,.mast-title>span,.vehicle-caption,.page-heading p,.sync-line,.vehicle-note,.empty,.tile-number small,.fuel-stats .tile-heading,.fuel-overview #range-note,.home-action,.tire small,.metric small,.row,.row span:last-child,.loc-row>span,.map-placeholder small,.hero-kicker,.st-time,.st-note,#st-energy,#status-page dt,#status-page th,#status-page .unknown,.auth-card label,.auth-state span,.auth-message,.native-device small,.ble-filters>label:first-child,.ble-named-filter,#ble-count){color:var(--muted)}
+[data-theme=light] :is(.tag-blue,.badge,.status-tile i,.home-action i,.dock-item[aria-selected=true],.stepper button,.jump,.tag-dark,.round-icon:active){background:var(--pale);color:var(--blue)}
+[data-theme=light] :is(.home-action[aria-expanded=true] i,.home-action:active i,.jump:active){background:#cfe3ff;color:#0a55b4}
+[data-theme=light] :is(.primary,.auth-primary){background:#1363ca;color:#fff}
+[data-theme=light] .dock{background:#fffffffa;border-color:var(--line);box-shadow:0 6px 25px #214b8321}
+[data-theme=light] .dock-item{color:#576b86}
+[data-theme=light] .fuel-stats>div+div,[data-theme=light] #status-page :is(th,td){border-color:var(--line)}
+[data-theme=light] #fuel-meter>*{background:#e2eaf4}
+[data-theme=light] .track::-webkit-progress-bar{background:#e2eaf4}
+[data-theme=light] :is(.tag-neutral,.tire,.switch,.temp-row,.metric,.energy-lead,.ble-filters,.ble-auth-stages,.auth-state,.diag-export,#status-page thead){background:#eff4fa;color:var(--ink);border-color:var(--line)}
+[data-theme=light] .switch input:not(:checked)+i{background:#b4c1d1}
+[data-theme=light] :is(.energy-details>summary,.ble-auth-stages p){color:var(--ink)}
+[data-theme=light] :is(.auth-card input:not([type=checkbox]),.ble-filters input[type=search]){background:#f7faff;border-color:#c8d6e8;color:var(--ink)}
+[data-theme=light] input::placeholder{color:#637690}
+[data-theme=light] :is(.map-placeholder,#status-page .st-summary){background:linear-gradient(135deg,#deecff,#ffffff);color:var(--ink)}
+[data-theme=light] :is(.ble-readiness,.refresh-progress,#ble-devices .native-device[data-selected=true]){background:#ecf5ff;color:#254d81;border-color:#ccdef7}
+[data-theme=light] .native-device{border-color:var(--line)}
+[data-theme=light] :is(.tag-amber,.notice,.ble-error){background:#fff0d8;color:#944500;border-color:#ffd09b}
+[data-theme=light] :is(.status-tile b[data-tone=attention],#status-page .warn,#st-hint.warn,#ble-auth-status,.is-stale){color:#a54c00}
+[data-theme=light] .tag-green{background:#def8ee;color:#00684a}
+[data-theme=light] .auth-message[data-tone=error]{color:#b3351e}
+[data-theme=light] .auth-message[data-tone=success]{color:#00684a}

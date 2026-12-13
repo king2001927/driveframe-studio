@@ -1,4 +1,4 @@
-/* 车境诊断：不记录账号凭据、原始响应值或车辆位置。 */
+/* 车镜诊断：不记录账号凭据、原始响应值或车辆位置。 */
 (function(root){
  'use strict';
  const KEY='mg-fusion.diagnostics.v1', LIMIT=120;
@@ -34,6 +34,6 @@
   root.dispatchEvent(new Event('mg-diagnostics'));
  }
  function clear(){entries=[];try{localStorage.removeItem(KEY);}catch(_){}root.dispatchEvent(new Event('mg-diagnostics'));}
- function exportText(){return '# 车境 0.6.0 诊断\n# 生成时间: '+new Date().toISOString()+'\n# 仅记录字段结构和处理结果，账号凭据及定位已省略\n'+entries.map(e=>e.time+' '+e.event+' '+JSON.stringify(e.detail)).join('\n')+'\n';}
+ function exportText(){return '# 车镜 0.6.1 诊断\n# 生成时间: '+new Date().toISOString()+'\n# 仅记录字段结构和处理结果，账号凭据及定位已省略\n'+entries.map(e=>e.time+' '+e.event+' '+JSON.stringify(e.detail)).join('\n')+'\n';}
  root.MGFusionDiagnostics=Object.freeze({add,describe,clear,exportText,count:()=>entries.length});
 })(globalThis);

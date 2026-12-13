@@ -14,7 +14,7 @@
  named.type='checkbox';namedLabel.append(named,document.createTextNode('只看有名称设备'));filters.append(searchLabel,namedLabel,count);list.parentNode.insertBefore(filters,list);
  list.setAttribute('aria-live','off');const empty=node('p','ble-empty','explain');list.append(empty);
  const stageBox=$('ble-auth-stages'),stageRows=[];
- if(stageBox){while(stageBox.firstChild)stageBox.removeChild(stageBox.firstChild);const lead=node('p'),ol=node('ol');text(lead,'参考协议：MGControl 0.92.1（137）');for(let i=0;i<5;i++){const li=node('li');stageRows.push(li);ol.append(li);}stageBox.append(lead,ol);}
+ if(stageBox){while(stageBox.firstChild)stageBox.removeChild(stageBox.firstChild);const ol=node('ol');for(let i=0;i<5;i++){const li=node('li');stageRows.push(li);ol.append(li);}stageBox.append(ol);}
  const labels={backgroundConnected:'锁屏后台保留连接',idle:'未连接',waitingForBluetooth:'等待系统授权',scanning:'扫描中',connecting:'连接中',discovering:'检测车辆服务',linked:'蓝牙已连接 · 钥匙未认证',pairing:'建立协议传输 · 钥匙未认证',transportReady:'传输就绪 · 钥匙未认证',disconnecting:'断开中',failed:'连接失败',connectionTimeout:'连接超时',unavailable:'蓝牙不可用',unauthorized:'未授予蓝牙权限',permissionDenied:'未授予蓝牙权限',accountExpired:'账号会话已过期',suspended:'蓝牙操作已暂停',transportFailed:'协议传输失败 · 钥匙未认证'};
  const rows=new Map(),seen=new Map();let order=0,snapshot={state:'idle',devices:[]},scope=null,contextSequence=0,contextPromise=Promise.resolve(),contextPending=false,bound=false,nativeGeneration=null,revision=0,nativeRevision=-1,busy=null,operation=0,expiryTimer,tickTimer,lastState='',failureAction='',contextError=false;
  const log=(event,detail)=>window.MGFusionDiagnostics?.add(event,detail);

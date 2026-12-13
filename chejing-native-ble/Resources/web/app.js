@@ -55,11 +55,15 @@
   function showLevels(vehicle) {
     const node = clear('levels');
     const heading = el('div', 'tile-heading');
-    heading.append(el('span', '', '剩余油量'), icon('fuel'));
+    heading.append(icon('fuel'),el('span', '', '剩余油量'));
     const read = el('div', 'tile-number');
     read.append(el('strong', '', format(vehicle.fuelPct)), el('small', '', '%'));
-    const meter = gauge(percentage(vehicle.fuelPct) ? vehicle.fuelPct : 0, '剩余油量');
-    node.append(heading, read, meter, el('p', '', energyNote(vehicle, 'fuel')));
+    node.append(heading,read);
+    const meter=clear('fuel-meter');
+    if(percentage(vehicle.fuelPct))meter.append(gauge(vehicle.fuelPct,'剩余油量'));
+    else {meter.append(el('div','unknown-meter'));}
+    const fuel=energyNote(vehicle,'fuel'), range=energyNote(vehicle,'range');
+    text('range-note',fuel===range?fuel:`油量 · ${fuel}\n续航 · ${range}`);
   }
   function showTires(readings) {
     const node = clear('tires');
@@ -102,8 +106,8 @@
     });
     if (!node.children.length) node.appendChild(empty('没有可对比的快照读数。'));
   }
-  const tabs = [$('tab-dash'), $('tab-control'), $('tab-keys'), $('tab-location'), $('tab-mine')];
-  const panels = [$('dashboard'), $('control'), $('keys'), $('location'), $('mine')];
+  const tabs = [$('tab-dash'), $('tab-keys'), $('tab-location'), $('tab-mine')];
+  const panels = [$('dashboard'), $('keys'), $('location'), $('mine')];
   let activeTab = 0;
   function activate(index, focus) {
     activeTab = index;
@@ -123,7 +127,7 @@
     text('vehicle-name', vehicleName);
     text('vehicle-model', 'MG7 · 燃油');
     text('range', format(vehicle.rangeKm));
-    text('range-note', energyNote(vehicle, 'range'));
+
     text('powertrain', power[powertrain] || '动力类型未知');
     text('updated', vehicle.updatedLabel || '尚未同步 · 点击右上角刷新');
     status('windows', vehicle.windowsClosed, '已关闭', '未关闭');
@@ -141,6 +145,7 @@
     status('doors', vehicle.doorsClosed, '全部关闭', '有车门未关');
     showLevels(vehicle);
     showTires(vehicle.tirePressureBar);
+    window.ChejingStatus.render(vehicle);
     let result = null;
     if (snapshot && previousSnapshot) {
       try { result = api.calculateEnergy(previousSnapshot, snapshot, { tankLiters, batteryKWh }, powertrain); } catch (_) { /* Keep vehicle status usable without the calculation. */ }
@@ -177,7 +182,7 @@
       activate(next, true);
     });
   });
-  $('jump').addEventListener('click', () => { activate(4, true); $('energy').open = true; $('energy').scrollIntoView({behavior:'smooth'}); });
+  $('jump').addEventListener('click', () => { activate(tabs.indexOf($('tab-mine')), true); $('energy').open = true; $('energy').scrollIntoView({behavior:'smooth'}); });
 
   const auth = window.MGFusionAuth;
   const authForm = $('auth-form'), authBase = $('auth-base'), authPhone = $('auth-phone');
@@ -201,7 +206,7 @@
     options=options||{};
     if (manualPending && !options.duringManual) return false;
     if (refreshPending) return refreshPending;
-    if (!auth || !liveVin) { if (!quiet) { activate(4,true);say('请先登录并获取车辆','error'); } return false; }
+    if (!auth || !liveVin) { if (!quiet) { activate(tabs.indexOf($('tab-mine')),true);say('请先登录并获取车辆','error'); } return false; }
     const before=auth.loadSession();
     if (!before || !before.token || before.expiresAt <= Date.now()) { if(!quiet)say('账号会话已过期，请重新登录','error');return false; }
     const expectedVin=liveVin, expectedAccount=before.accountToken||before.token, expectedEpoch=refreshEpoch;
@@ -239,7 +244,7 @@
         $('vehicle-health').textContent=liveVehicle?'上次车况':'读取失败';
         $('vehicle-health').className='tag tag-amber';
         const reason=error.message||'读取失败';
-        if(activeTab===3&&!positionInfo.point){$('loc-state').textContent='读取失败';$('loc-address').textContent=reason;}
+        if(panels[activeTab]===$('location')&&!positionInfo.point){$('loc-state').textContent='读取失败';$('loc-address').textContent=reason;}
         if(!quiet)say('车况读取失败：'+reason,'error');
         if(options.sample)throw error;
         return false;
@@ -271,7 +276,7 @@
   async function manualRefresh() {
     if(manualPending)return manualPending;
     const scope=refreshScope();
-    if(!scope){activate(4,true);say('请先登录并获取车辆','error');return false;}
+    if(!scope){activate(tabs.indexOf($('tab-mine')),true);say('请先登录并获取车辆','error');return false;}
     if(lastManualAt && Date.now()-lastManualAt<60000){
       say('车辆更新请求间隔为 60 秒；现在读取最近上报的数据。');
       return refreshLive(false,{duringManual:true});
@@ -325,7 +330,7 @@
   }
   function energyNote(vehicle, field) {
     const value=field==='fuel'?vehicle.fuelPct:vehicle.rangeKm;
-    if(!Number.isFinite(value))return vehicle.live?'本次响应未返回该燃油字段':'尚未读取车辆';
+    if(!Number.isFinite(value))return vehicle.live?'暂无上报':'尚未读取车辆';
     const time=field==='fuel'?vehicle.fuelReportedAt:vehicle.rangeReportedAt;
     if(!Number.isFinite(time))return '已读取 · 上报时间未知';
     const label=new Date(time).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
@@ -512,9 +517,9 @@
   }
 
   async function sendAc(action, label, nextChecked) {
-    if (!liveVin) { showAuthSession(null); activate(4, true); setAuthMessage('先在「我的」里登录并读到车辆。', 'error'); return; }
+    if (!liveVin) { showAuthSession(null); activate(tabs.indexOf($('tab-mine')), true); setAuthMessage('先在「我的」里登录并读到车辆。', 'error'); return; }
     const session = auth && auth.loadSession();
-    if (!session || !session.token) { activate(4, true); setAuthMessage('登录状态已失效，请重新登录。', 'error'); return; }
+    if (!session || !session.token) { activate(tabs.indexOf($('tab-mine')), true); setAuthMessage('登录状态已失效，请重新登录。', 'error'); return; }
     acBusy = true; renderAc();
     try {
       await auth.acCommand(auth.loadBase(), session.token, liveVin, action);
@@ -601,7 +606,7 @@
   async function runCommand(action, label) {
     const session = auth && auth.loadSession();
     if (!liveVin || !session || !session.token) {
-      activate(4, true);
+      activate(tabs.indexOf($('tab-mine')), true);
       setAuthMessage('先在「我的」里登录并读到车辆。', 'error');
       return;
     }

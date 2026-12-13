@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const tabs = ['tab-dash','tab-control','tab-keys','tab-location','tab-mine'];
+  const tabs = ['tab-dash','tab-keys','tab-location','tab-mine'];
   function showTab(id) {
     const tab = $(id); if (!tab) return;
     tab.click(); window.scrollTo({top:0, behavior:'smooth'});
@@ -14,8 +14,9 @@
     button.addEventListener('click', () => {
       const action = button.dataset.homeAction;
       if (action === 'climate') {
-        showTab('tab-control');
-        $('ac-power').closest('article').scrollIntoView({behavior:'smooth',block:'start'});
+        const panel=$('climate-panel');panel.hidden=!panel.hidden;
+        button.setAttribute('aria-expanded',String(!panel.hidden));
+        if(!panel.hidden)panel.scrollIntoView({behavior:'smooth',block:'center'});
         return;
       }
       const target = $('q-' + action);
@@ -53,7 +54,7 @@
   updateMap();
   const diagnostics = window.MGFusionDiagnostics;
   function updateDiagnostics() {
-    if ($('diag-count') && diagnostics) $('diag-count').textContent = `${diagnostics.count()} 条读取记录 · 0.6.0（60）`;
+    if ($('diag-count') && diagnostics) $('diag-count').textContent = `${diagnostics.count()} 条读取记录 · 0.6.1（61）`;
   }
   function exposeDiagnostics(text) {
     const field = $('diag-export');
@@ -62,13 +63,13 @@
   async function exportDiagnostics(copyOnly) {
     if (!diagnostics) return;
     const text = diagnostics.exportText();
-    const file = new File([text], `chejing-0.6.0-${new Date().toISOString().replace(/[:.]/g,'-')}.log`, {type:'text/plain'});
+    const file = new File([text], `chejing-0.6.1-${new Date().toISOString().replace(/[:.]/g,'-')}.log`, {type:'text/plain'});
     if (!copyOnly && window.ChejingShareDiagnostics) {
       try { await window.ChejingShareDiagnostics(text, file.name); return; }
       catch (error) { message.textContent = error.message || '系统分享未完成'; exposeDiagnostics(text); return; }
     }
     if (!copyOnly && navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
-      try { await navigator.share({title:'车境读取诊断',files:[file]}); return; }
+      try { await navigator.share({title:'车镜读取诊断',files:[file]}); return; }
       catch (error) { if (error && error.name === 'AbortError') return; }
     }
     if (copyOnly && navigator.clipboard && navigator.clipboard.writeText) {

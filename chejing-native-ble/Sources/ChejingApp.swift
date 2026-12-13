@@ -6,7 +6,7 @@ import WebKit
 struct ChejingApp: App {
     var body: some Scene {
         WindowGroup {
-            ChejingCanvas().ignoresSafeArea().preferredColorScheme(.dark)
+            ChejingCanvas().ignoresSafeArea()
         }
     }
 }
@@ -39,7 +39,7 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
       };
       window.__chejingEvent=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
       window.ChejingNative=Object.freeze({
-        version:'0.6.0',
+        version:'0.6.1',
         request:(channel,payload={})=>new Promise((resolve,reject)=>{
           const id='n'+page+'-'+(++sequence);
           const timer=setTimeout(()=>{pending.delete(id);reject(new Error('原生操作超时'));},channel==='share'?300000:30000);
@@ -51,11 +51,15 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
     """
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.04, green: 0.055, blue: 0.10, alpha: 1)
+        view.backgroundColor = UIColor { traits in
+            traits.userInterfaceStyle == .dark ? UIColor(red: 0.035, green: 0.051, blue: 0.102, alpha: 1) : UIColor(red: 0.949, green: 0.965, blue: 0.984, alpha: 1)
+        }
         let controller = WKUserContentController()
         let proxy = ScriptProxy(self)
-        for name in ["ble", "network", "share", "app"] { controller.add(proxy, name: name) }
+        for name in ["ble", "network", "share", "app", "appearance"] { controller.add(proxy, name: name) }
         controller.addUserScript(WKUserScript(source: Self.bootstrap, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let initial = "window.chejingInitialAppearance=" + Self.json(appearance) + ";"
+        controller.addUserScript(WKUserScript(source: initial, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let config = WKWebViewConfiguration()
         config.userContentController = controller
         config.websiteDataStore = .default()
@@ -83,7 +87,22 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
             web.loadFileURL(folder.appendingPathComponent("index.html"), allowingReadAccessTo: folder)
         }
     }
-    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    private var appearance: String { UserDefaults.standard.string(forKey: "chejing.appearance") ?? "system" }
+    private func applyAppearance() {
+        let style: UIUserInterfaceStyle = appearance == "dark" ? .dark : (appearance == "light" ? .light : .unspecified)
+        view.window?.overrideUserInterfaceStyle = style
+        setNeedsStatusBarAppearanceUpdate()
+        view.window?.rootViewController?.setNeedsStatusBarAppearanceUpdate()
+    }
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        applyAppearance()
+    }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        applyAppearance()
+    }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .default }
     deinit { observers.forEach { NotificationCenter.default.removeObserver($0) }; tasks.values.forEach { $0.cancel() } }
 
     private static func json(_ value: Any) -> String {
@@ -102,6 +121,13 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true,
               let payload = message.body as? [String: Any], let id = payload["id"] as? String else { return }
         switch message.name {
+        case "appearance":
+            guard let mode = payload["mode"] as? String, ["light", "dark", "system"].contains(mode) else {
+                resolve(id, error: "外观选项无效"); return
+            }
+            UserDefaults.standard.set(mode, forKey: "chejing.appearance")
+            applyAppearance()
+            resolve(id, mode)
         case "ble":
             switch payload["action"] as? String {
             case "context":
@@ -143,7 +169,7 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
         guard let text = payload["url"] as? String, let url = URL(string: text), let host = url.host?.lowercased(),
               (url.scheme == "https" && host == "mp.ebanma.com") || (url.scheme == "http" && ["127.0.0.1", "localhost", "::1"].contains(host)) else {
-            resolve(id, error: "网络地址不在车境配置范围"); return
+            resolve(id, error: "网络地址不在车镜配置范围"); return
         }
         let method = (payload["method"] as? String ?? "GET").uppercased()
         guard ["GET", "POST"].contains(method) else { resolve(id, error: "请求方式不支持"); return }
@@ -202,7 +228,7 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
         guard presentedViewController == nil else { completionHandler(false); return }
-        let alert = UIAlertController(title: "车境", message: message, preferredStyle: .alert)
+        let alert = UIAlertController(title: "车镜", message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(false) })
         alert.addAction(UIAlertAction(title: "确认", style: .default) { _ in completionHandler(true) })
         present(alert, animated: true)
@@ -210,7 +236,7 @@ final class ChejingController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
         guard presentedViewController == nil else { completionHandler(); return }
-        let alert = UIAlertController(title: "车境", message: message, preferredStyle: .alert)
+        let alert = UIAlertController(title: "车镜", message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "知道了", style: .default) { _ in completionHandler() })
         present(alert, animated: true)
     }

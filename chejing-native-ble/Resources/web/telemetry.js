@@ -101,7 +101,9 @@
   }
   const energyTimes=[];if(fuel!==null)energyTimes.push(fuelAt);if(range!==null)energyTimes.push(rangeAt);
   const energyAt=energyTimes.length&&energyTimes.every(Number.isFinite)?Math.min(...energyTimes):null;
-  const result={live:true,id:'live',name:'我的 MG7',brand:'名爵',model:'MG7',powertrain:'ice',rangeKm:range,fuelPct:fuel,batteryPct:null,
+  const openings={};
+  for(const key of ['driver_door','passenger_door','rear_left_door','rear_right_door','boot','bonnet','driver_window','passenger_window','rear_left_window','rear_right_window','sunroof']) openings[key]=strictBool(s[key]);
+  const result={openings,live:true,id:'live',name:'我的 MG7',brand:'名爵',model:'MG7',powertrain:'ice',rangeKm:range,fuelPct:fuel,batteryPct:null,
    locked:mg?strictBool(s.lock):b(['locked','lockStatus']),
    doorsClosed:mg?allClosed(s,['driver_door','passenger_door','rear_left_door','rear_right_door','boot','bonnet']):b(['doorsClosed','doors']),
    windowsClosed:mg?allClosed(s,['driver_window','passenger_window','rear_left_window','rear_right_window','sunroof']):b(['windowsClosed','windowClosed']),
@@ -109,6 +111,7 @@
    tankLiters:null,batteryKWh:null,snapshot:mileage===null?null:{odometerKm:mileage,fuelPct:fuel,batteryPct:null},previousSnapshot:null,
    reportedAt:reportAt,readAt:now,energyReportedAt:energyAt,fuelReportedAt:fuelAt,rangeReportedAt:rangeAt,fuelEndpoint,rangeEndpoint,sources,mgSchema:mg};
   result.recognized=['rangeKm','fuelPct','locked','doorsClosed','windowsClosed','cabin','acOn'].filter(k=>result[k]!==null);
+  if(!result.recognized.includes('doorsClosed') && !result.recognized.includes('windowsClosed') && Object.values(openings).some(v=>typeof v==='boolean'))result.recognized.push('openings');
   if(mileage!==null)result.recognized.push('odometerKm');
   if(tyres.some(x=>x!==null))result.recognized.push('tirePressureBar');
   return result;
