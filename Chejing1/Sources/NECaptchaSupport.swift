@@ -5,7 +5,7 @@ import WebKit
     private var onResult: ((Result<String, MGError>) -> Void)?
     private let web: WKWebView
     private var running = false
-    var hostProvider: (() -> UIViewController?)?
+    private var navigation: UINavigationController?
     override init() {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -17,19 +17,20 @@ import WebKit
         web.backgroundColor = .systemBackground
         super.init()
         scripts.add(self, name: "challenge")
-        web.navigationDelegate = nil
     }
     func present(from host: UIViewController?, completion: @escaping (Result<String, MGError>) -> Void) {
         guard !running, let host = host else { completion(.failure(.captchaFailed)); return }
         running = true
         onResult = completion
         web.navigationDelegate = self
+        web.configuration.userContentController.removeScriptMessageHandler(forName: "challenge")
+        web.configuration.userContentController.add(self, name: "challenge")
         web.loadHTMLString(Self.page, baseURL: nil)
-        let nav = UINavigationController(rootViewController: UIViewController())
+        let nav = UINavigationController(rootViewController: CaptchaController(web: web))
         nav.modalPresentationStyle = .pageSheet
         if let sheet = nav.sheetPresentationController { sheet.detents = [.large()]; sheet.prefersGrabberVisible = false }
         nav.view.backgroundColor = .systemBackground
-        nav.setViewControllers([CaptchaController(web: web)], animated: false)
+        navigation = nav
         host.present(nav, animated: true)
     }
     private func finish(_ result: Result<String, MGError>) {
@@ -37,12 +38,10 @@ import WebKit
         running = false
         web.stopLoading()
         let deliver = onResult; onResult = nil
-        if let nav = web.window?.rootViewController as? UINavigationController {
-            nav.dismiss(animated: true) { deliver?(result) }
-        } else {
-            web.window?.rootViewController?.dismiss(animated: true) { deliver?(result) }
-            deliver?(result)
-        }
+        let done = { deliver?(result) }
+        if let nav = navigation { nav.dismiss(animated: true, completion: done) }
+        else { done() }
+        navigation = nil
     }
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "challenge", let body = message.body as? [String: Any], let kind = body["kind"] as? String else { return }

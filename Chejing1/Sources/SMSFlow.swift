@@ -38,7 +38,7 @@ import Combine
         revision = UUID(); phone = String(new.prefix(24)); code = ""; stage = .idle; note = ""
     }
     func cancelInput() {
-        guard stage != .signedIn, !busy else { return }
+        guard stage != .signedIn else { return }
         revision = UUID(); provider?.cancel(); phone = ""; code = ""; note = ""; stage = .idle
     }
     func send() async {
@@ -46,7 +46,13 @@ import Combine
         let id = UUID(); revision = id; code = ""; note = ""; stage = .humanCheck
         log.record(.login, .detail, "开始人机验证")
         do {
+            if let real = provider as? MGProvider {
+                real.onChallengeReturn = { [weak self] in
+                    if let self = self, self.stage == .humanCheck, id == self.revision { self.cancelInput() }
+                }
+            }
             try await provider.presentChallenge()
+            if let real = provider as? MGProvider { real.onChallengeReturn = nil }
             guard id == revision else { return }
             stage = .sending
             try await provider.requestSMS(for: number)
@@ -54,6 +60,7 @@ import Combine
             nextSend = now() + 60; stage = .waiting; note = "发码请求已提交，请查看短信。"
             log.record(.login, .normal, "发码请求已返回")
         } catch {
+            if let real = provider as? MGProvider { real.onChallengeReturn = nil }
             guard id == revision else { return }
             if stage == .humanCheck && (error as? MGError) == .cancelled {
                 note = "已取消人机验证，未请求短信。"; stage = .idle

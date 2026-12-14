@@ -47,6 +47,7 @@ final class MGKeychain {
     private let captcha = NECaptcha()
     private weak var presenter: UIViewController?
     private var loading = false
+    var onChallengeReturn: (() -> Void)?
     var onSessionChange: ((MGSession?) -> Void)?
     var accountFingerprint: String? { session.map { MGProvider.hash($0.accountToken) } }
 
@@ -76,7 +77,10 @@ final class MGKeychain {
         guard phase != .unavailable else { throw MGError.storage }
         guard let host = presenter else { throw MGError.captchaFailed }
         let result: Result<String, MGError> = await withCheckedContinuation { continuation in
-            captcha.present(from: host) { result in continuation.resume(returning: result) }
+            captcha.present(from: host) { [weak self] result in
+                self?.onChallengeReturn?()
+                continuation.resume(returning: result)
+            }
         }
         setChallenge(result: result)
         if case .failure(let error) = result { throw error }

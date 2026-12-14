@@ -48,6 +48,8 @@
 	<string>用于连接你手动选择的车辆蓝牙设备，并接收系统提供的后台蓝牙事件；本版本仅尝试恢复手动连接，不持续测距、不自动开锁或锁车。数字钥匙授权仍未接通。</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>用于车辆蓝牙设备连接。</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>用于连接车辆蓝牙设备。</string>
 	<key>SBAppUsesLocalNotifications</key>
 	<integer>1</integer>
 	<key>UIBackgroundModes</key>

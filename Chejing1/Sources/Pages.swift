@@ -139,17 +139,12 @@ struct SnapshotMap: View {
 }
 @MainActor struct Profile: View {
     @EnvironmentObject private var provider: MGProvider
-    @State private var flow: SMSFlow
     @AppStorage("theme") var theme = "system"
-    init() {
-        _flow = State(initialValue: SMSFlow())
-    }
     var body: some View {
-        let usable = flow.available ? flow : SMSFlow(provider: provider)
         Form {
             Section {
                 Label("名爵 MG7 · 燃油版", systemImage:"car.fill")
-                NavigationLink(destination: SMSPage(flow: usable, provider: provider)) {
+                NavigationLink(destination: SMSGateway()) {
                     Label("主账号短信登录", systemImage:"message.fill")
                     Spacer()
                     Text(provider.phase == .signedIn ? "已登录" : provider.phase == .expired ? "已过期" : "未登录").font(.caption).foregroundColor(.secondary)
@@ -168,12 +163,22 @@ struct SnapshotMap: View {
                 }.pickerStyle(.segmented)
             }
             ValueRow("车镜","1.0.2 (102) · 原生短信登录")
-        }.navigationTitle("我的")
+        }.navigationTitle("我的").onAppear { provider.refreshSession() }
+    }
+}
+
+@MainActor struct SMSGateway: View {
+    @EnvironmentObject private var provider: MGProvider
+    @State private var flow: SMSFlow?
+    var body: some View {
+        Group {
+            if let flow = flow { SMSPage(flow: flow, provider: provider) }
+            else { ProgressView().onAppear { flow = SMSFlow(provider: provider) } }
+        }
     }
 }
 struct SMSHostView: UIViewRepresentable {
-    @ObservedObject var flow: SMSFlow
-    @ObservedObject var provider: MGProvider
+    let provider: MGProvider
     func makeUIView(context: Context) -> UIView {
         let view = UIView(frame: .zero)
         DispatchQueue.main.async { SMSHostView.attach(provider) }
