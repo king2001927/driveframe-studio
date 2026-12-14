@@ -33,7 +33,9 @@ struct Details: View {
 struct EntryForm: View {
     @EnvironmentObject var garage: Garage
     @Environment(\.dismiss) var dismiss
-    @State var km = "", fuel = "", distance = ""
+    @State var km = ""
+    @State var fuel = ""
+    @State var distance = ""
     private var item: VehicleSnapshot? {
         guard let m = Double(km), (0...9999999).contains(m), let pct = Double(fuel), (0...100).contains(pct) else { return nil }
         var values = ["fuelPct":pct, "odometerKm":m]
