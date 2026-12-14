@@ -40,7 +40,7 @@ final class NECaptcha: NSObject, WKScriptMessageHandler, UIAdaptivePresentationC
         running = false
         web.stopLoading()
         let deliver = onResult; onResult = nil
-        let done = { deliver?(result) }
+        let done: () -> Void = { deliver?(result) }
         navigation?.presentationController?.delegate = nil
         if let nav = navigation { nav.dismiss(animated: true, completion: done) }
         else { done() }
