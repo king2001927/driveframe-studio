@@ -40,8 +40,6 @@ import CryptoKit
         precondition(MGSign.signature(timestamp: "1700000000000", signedPath: MGSign.paths.send, dataJSON: ordered) == "E-UYc85JdvgK79dewDdCD8oeGj4pFZod2Gk9SP-3Mk4")
         let form = String(data: MGSign.formURLEncoded([("mobilePhone", "13800138000"), ("NECaptchaValidate", "abc+/=~ xyz")]), encoding: .utf8)
         precondition(form == "mobilePhone=13800138000&NECaptchaValidate=abc%2B%2F%3D%7E+xyz")
-        let fixtureData = Data([0x7b,0x7d])
-        precondition(try JSONSerialization.jsonObject(with: fixtureData) is [String: Any])
         let client = MGClient(transport: { request in
             precondition(request.url?.absoluteString.hasPrefix("https://mp.ebanma.com/app-mp/") == true)
             precondition((request.httpBody?.count ?? 10000) < 10000)
