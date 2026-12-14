@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import UIKit
 
 struct Details: View {
     @EnvironmentObject var garage: Garage
@@ -110,9 +111,14 @@ struct Energy: View {
 struct PositionPage: View {
     @EnvironmentObject var garage: Garage
     var body: some View {
-        VStack(spacing:18) {
+        ScrollView {
+            VStack(alignment:.leading,spacing:14) {
+                CJHeader()
+                CJHeading("车辆位置", "查看最新的本机车况快照")
+                VStack(spacing:18) {
+                CJTitle("location", "车辆位置", "仅显示已导入的位置")
             if let car = garage.latest, let lat = car.latitude, let lon = car.longitude {
-                SnapshotMap(point: CLLocationCoordinate2D(latitude:lat, longitude:lon)).id(car.date)
+                SnapshotMap(point: CLLocationCoordinate2D(latitude:lat, longitude:lon)).id(car.date).frame(height:320)
                 Text("导入快照位置 · 非实时，坐标系可能存在偏差").font(.footnote).foregroundColor(.secondary)
             } else {
                 Spacer()
@@ -122,7 +128,9 @@ struct PositionPage: View {
                 ImportButton().buttonStyle(.borderedProminent)
                 Spacer()
             }
-        }.padding().navigationTitle("车辆位置")
+                }.cjCard()
+            }.padding(16).frame(maxWidth:640).frame(maxWidth:.infinity)
+        }.background(CJ.bg.ignoresSafeArea()).navigationBarHidden(true)
     }
 }
 struct SnapshotMap: View {
@@ -141,28 +149,60 @@ struct SnapshotMap: View {
     @StateObject private var sms = SMSFlow()
     @AppStorage("theme") var theme = "system"
     var body: some View {
-        Form {
-            Section {
-                Label("名爵 MG7 · 燃油版", systemImage:"car.fill")
-                NavigationLink(destination: SMSPage(flow:sms)) {
-                    Label("主账号短信登录", systemImage:"message.fill")
-                    Spacer()
-                    Text(sms.available ? (sms.stage == .signedIn ? "已登录" : "未登录") : "未接通").font(.caption).foregroundColor(.secondary)
-                }
-            } footer: { Text("原生预览版不登录车辆账号，不发送控车指令。请保留原版使用在线功能。") }
-            Section {
-                NavigationLink(destination:Records()) { Label("车况记录",systemImage:"clock.fill") }
-                NavigationLink(destination:Energy()) { Label("能耗分析",systemImage:"chart.bar.fill") }
-                NavigationLink(destination:LogCenter()) { Label("日志中心",systemImage:"doc.text.fill") }
-            }
-            Section("外观") {
-                Picker("外观", selection:$theme) {
-                    Text("跟随系统").tag("system")
-                    Text("浅色").tag("light")
-                    Text("深色").tag("dark")
-                }.pickerStyle(.segmented)
-            }
-            ValueRow("车镜","1.0.1 (101) · 原生预览版")
-        }.navigationTitle("我的")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 15) {
+                CJHeader()
+                CJHeading("我的", "账号、车况记录与外观")
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("外观").font(.headline)
+                    Picker("外观", selection: $theme) {
+                        Text("跟随系统").tag("system")
+                        Text("浅色").tag("light")
+                        Text("深色").tag("dark")
+                    }.pickerStyle(.segmented)
+                }.cjCard()
+                NavigationLink(destination: LogCenter()) { row("slider.horizontal.3", "日志中心").cjCard() }.buttonStyle(.plain)
+                VStack(alignment: .leading, spacing: 14) {
+                    NavigationLink(destination: SMSPage(flow:sms)) {
+                        HStack(spacing: 8) {
+                            CJTitle("lock.fill", "主账号短信登录", "名爵 MG7 · 燃油版")
+                            Spacer(minLength: 0)
+                            Text(sms.available ? "未登录" : "离线预览")
+                                .font(.caption.bold()).foregroundColor(CJ.blue)
+                                .padding(.horizontal, 9).padding(.vertical, 5)
+                                .background(CJ.soft, in: Capsule())
+                            chevron
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    Divider()
+                    Text("独立预览版不发送短信，不影响已安装的车镜账号。")
+                        .font(.caption).foregroundColor(CJ.muted)
+                }.cjCard()
+
+                VStack(spacing: 0) {
+                    NavigationLink(destination: Records()) { row("clock.fill", "车况记录") }
+                    Divider().padding(.leading, 46)
+                    NavigationLink(destination: Energy()) { row("chart.bar.fill", "能耗分析") }
+                }.buttonStyle(.plain).cjCard()
+                ValueRow("车镜", "1.0.3 (103) · 界面与诊断")
+                    .font(.caption).foregroundColor(CJ.muted).padding(.horizontal, 4)
+            }.padding(17)
+        }
+        .background(CJ.bg.ignoresSafeArea())
+        .navigationTitle("我的").navigationBarHidden(true)
+
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right").font(.caption.bold())
+            .foregroundColor(CJ.muted).accessibilityHidden(true)
+    }
+
+    private func row(_ icon: String, _ title: String) -> some View {
+        HStack {
+            CJTitle(icon, title, "")
+            Spacer()
+            chevron
+        }.frame(minHeight: 54).contentShape(Rectangle())
     }
 }

@@ -47,35 +47,42 @@ import Combine
     }
     func send() async {
         guard canSend, let number = mobile, let provider else { return }
+        let trace = LogStore.Trace()
         let id = UUID(); revision = id; code = ""; note = ""; stage = .humanCheck
-        log.record(.login,.detail,"开始人机验证")
+        log.record(.login,.detail,"开始人机验证",code:"CHALLENGE_BEGIN",trace:trace)
         do {
             try await provider.presentChallenge()
             guard id == revision else { return }
             stage = .sending
-            log.record(.login,.detail,"人机验证已通过")
+            log.record(.login,.detail,"人机验证已通过",code:"CHALLENGE_OK",trace:trace)
             try await provider.requestSMS(for:number)
             guard id == revision else { return }
             nextSend = now() + 60; stage = .waiting; note = "验证码已发送，请查看短信。"
-            log.record(.login,.normal,"发码请求已确认")
+            log.record(.login,.normal,"发码请求已确认",code:"SMS_SEND_OK",trace:trace)
         } catch {
             guard id == revision else { return }
             note = stage == .humanCheck ? "未完成人机验证，未请求短信。" : "未确认短信发送，请稍后重试。"
-            stage = .idle; log.record(.login,.error,"人机验证或短信发送未完成")
+            if stage == .humanCheck {
+                log.record(.login,.error,"人机验证未完成，未请求短信",code:"CHALLENGE_FAILED",trace:trace)
+            } else {
+                log.record(.login,.error,"发码请求未确认",code:"SMS_SEND_FAILED",trace:trace)
+            }
+            stage = .idle
         }
     }
     func submit() async {
         guard canLogin, let number = mobile, let provider else { return }
+        let trace = LogStore.Trace()
         let id = UUID(); revision = id; stage = .verifying; note = ""
         let input = code; code = ""
         do {
             try await provider.verify(for:number,code:input)
             guard id == revision else { return }
-            phone = ""; stage = .signedIn; log.record(.login,.normal,"短信登录已确认")
+            phone = ""; stage = .signedIn; log.record(.login,.normal,"短信登录已确认",code:"SIGN_IN_OK",trace:trace)
         } catch {
             guard id == revision else { return }
             stage = .waiting; note = "登录未完成，请检查验证码或重新获取。"
-            log.record(.login,.error,"短信登录未完成")
+            log.record(.login,.error,"短信登录未完成",code:"SIGN_IN_FAILED",trace:trace)
         }
     }
     func signOut() {

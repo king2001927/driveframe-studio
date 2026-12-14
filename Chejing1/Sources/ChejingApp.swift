@@ -2,16 +2,17 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 @main struct ChejingApp: App {
+    @State private var tab = 0
     @AppStorage("theme") var theme = "system"
     @StateObject private var garage = Garage()
     var body: some Scene {
         WindowGroup {
-            TabView {
-                NavigationView { Dashboard() }.tabItem { Label("首页", systemImage: "house.fill") }
-                NavigationView { KeyHost() }.tabItem { Label("钥匙", systemImage: "key.fill") }
-                NavigationView { PositionPage() }.tabItem { Label("位置", systemImage: "map.fill") }
-                NavigationView { Profile() }.tabItem { Label("我的", systemImage: "person.fill") }
-            }.navigationViewStyle(.stack).environmentObject(garage)
+            ZStack {
+                NavigationView { Dashboard() }.opacity(tab == 0 ? 1:0).allowsHitTesting(tab == 0).accessibilityHidden(tab != 0)
+                NavigationView { KeyHost() }.opacity(tab == 1 ? 1:0).allowsHitTesting(tab == 1).accessibilityHidden(tab != 1)
+                NavigationView { PositionPage() }.opacity(tab == 2 ? 1:0).allowsHitTesting(tab == 2).accessibilityHidden(tab != 2)
+                NavigationView { Profile() }.opacity(tab == 3 ? 1:0).allowsHitTesting(tab == 3).accessibilityHidden(tab != 3)
+            }.safeAreaInset(edge:.bottom, spacing:0) { CJDock(tab:$tab) }.navigationViewStyle(.stack).environmentObject(garage)
                 .preferredColorScheme(theme == "system" ? nil : (theme == "light" ? .light : .dark))
                 .environment(\.locale, Locale(identifier: "zh_CN"))
                 .onAppear { LogStore.shared.record(.app, .normal, "原生应用启动") }

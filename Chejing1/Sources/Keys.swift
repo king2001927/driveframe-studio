@@ -107,7 +107,7 @@ final class KeyModel: ObservableObject {
         try? ble.setContext(account: nil, vehicle: nil, expiresAt: nil)
         refresh()
         if message == "未登录" {
-            LogStore.shared.record(.bluetooth, .normal, "退出登录，已清理蓝牙状态")
+            LogStore.shared.record(.bluetooth, .detail, "无有效车辆会话，已清理蓝牙状态", code:"BLE_CONTEXT_CLEAR")
         } else {
             LogStore.shared.record(.bluetooth, .error, "会话无效，已清理蓝牙状态")
         }
@@ -128,7 +128,16 @@ final class KeyModel: ObservableObject {
             phase = text("state")
         }
         if failed != text("failureCode"), !text("failureCode").isEmpty {
-            LogStore.shared.record(.bluetooth, .error, "蓝牙操作异常")
+            switch text("failureCode") {
+            case "bluetoothPermission": LogStore.shared.record(.bluetooth,.error,"蓝牙权限未开启",code:"BLE_PERMISSION")
+            case "bluetoothUnavailable": LogStore.shared.record(.bluetooth,.error,"系统蓝牙不可用",code:"BLE_UNAVAILABLE")
+            case "bluetoothWaitTimeout": LogStore.shared.record(.bluetooth,.error,"等待蓝牙超时",code:"BLE_WAIT_TIMEOUT")
+            case "connectionTimeout": LogStore.shared.record(.bluetooth,.error,"设备连接超时",code:"BLE_CONNECT_TIMEOUT")
+            case "connectionFailed": LogStore.shared.record(.bluetooth,.error,"设备连接失败",code:"BLE_CONNECT_FAILED")
+            case "serviceTimeout": LogStore.shared.record(.bluetooth,.error,"设备服务检查超时",code:"BLE_SERVICE_TIMEOUT")
+            case "peerDisconnected": LogStore.shared.record(.bluetooth,.error,"设备异常断开",code:"BLE_DISCONNECT")
+            default: LogStore.shared.record(.bluetooth,.error,"蓝牙操作异常",code:"BLE_OTHER")
+            }
         } else if old != phase {
             LogStore.shared.record(.bluetooth, .detail, "蓝牙连接状态已变化")
         }
@@ -221,9 +230,14 @@ struct KeyPage: View {
     }
     var body: some View {
         let rows = filtered
-        return List {
-            Section {
-                Label(model.status, systemImage: "antenna.radiowaves.left.and.right").font(.title3.bold())
+        return ScrollView {
+            VStack(alignment:.leading,spacing:14) {
+            CJHeader()
+            Text("DIGITAL KEY").font(.caption.bold()).tracking(2).foregroundColor(CJ.blue)
+            CJHeading("蓝牙钥匙", "近车与离车设置")
+            VStack(alignment:.leading, spacing:14) {
+                CJTitle("key", "原生蓝牙", model.status)
+
                 VStack(alignment: .leading, spacing: 6) {
                     Text(model.summary).font(.footnote)
                     Text(model.note).font(.subheadline).foregroundColor(.secondary)
@@ -231,12 +245,13 @@ struct KeyPage: View {
                 if model.denied, let url = URL(string: UIApplication.openSettingsURLString) {
                     Link("前往系统设置", destination: url)
                 }
-                actions
-            } footer: {
-                Text("钥匙未认证 · 不支持开锁或自动控制。进入后台停止扫描，已连接设备由系统管理。")
-            }
-            Section {
-                TextField("搜索设备名称或服务", text: $query).disableAutocorrection(true)
+                Group { actions }.buttonStyle(.borderedProminent)
+                Divider()
+                Text("钥匙未认证 · 不支持开锁或自动控制。进入后台停止扫描，已连接设备由系统管理。").font(.caption).foregroundColor(CJ.muted)
+            }.cjCard()
+            VStack(alignment:.leading,spacing:14) {
+                CJTitle("antenna.radiowaves.left.and.right", "附近设备", "共 \(rows.count) 台")
+                TextField("搜索设备名称或服务", text: $query).disableAutocorrection(true).padding(12).background(CJ.bg,in:RoundedRectangle(cornerRadius:12))
                 Toggle("只显示有名称的设备", isOn: $named)
                 if rows.isEmpty { Text(model.scanning ? "正在查找设备…" : "暂无匹配设备").foregroundColor(.secondary) }
                 ForEach(rows) { d in
@@ -251,11 +266,13 @@ struct KeyPage: View {
                         }
                     }.disabled(!model.bound || model.selected != nil || model.dropping || d.age > 15)
                 }
-            } header: { Text("附近设备 · \(rows.count)") }
-            Section {
+            }.cjCard()
+            VStack(alignment:.leading,spacing:10) {
                 Link("在 MGControl 中打开蓝牙页面", destination: URL(string: "mgcontrol://bluetooth")!)
-            } footer: { Text("需要另行安装兼容版本。仅跳转页面，不传递账号或车况。") }
-        }.navigationTitle("蓝牙钥匙")
+                Text("需要另行安装兼容版本。仅跳转页面，不传递账号或车况。").font(.caption).foregroundColor(CJ.muted)
+            }.cjCard()
+            }.padding(16).frame(maxWidth:640).frame(maxWidth:.infinity)
+        }.background(CJ.bg.ignoresSafeArea()).navigationBarHidden(true)
         .alert(item: $pending) { item in
             Alert(title: Text(item.device?.title ?? "准备传输"), message: Text("请确认这是你的设备。此操作不执行控车。"), primaryButton: .default(Text("继续")) { model.confirm(item.device?.id, token: item.id) }, secondaryButton: .cancel(Text("取消")))
         }

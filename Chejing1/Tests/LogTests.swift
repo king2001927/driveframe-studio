@@ -55,6 +55,25 @@ struct LogTests {
         precondition(!LogStore.exportText(rows).contains("最早事件"))
         let bad = LogStore(path: dir.path)
         precondition(!bad.storageOK && !bad.clear() && !bad.setMode(.detail))
-        print("LogTests passed")
+        let sample = LogStore(path:":memory:")
+        let trace = LogStore.Trace()
+        sample.record(.login,.normal,"弹窗请求",code:"TEST_BEGIN",trace:trace)
+        sample.record(.login,.error,"测试超时",code:"TEST_TIMEOUT",trace:trace,http:504)
+        let r = sample.entries()
+        precondition(r.count == 2 && r[0].info?.trace == trace.id && r[0].info?.httpStatus == 504)
+        precondition(LogStore.Filter(keyword:trace.id).apply(to:r).count == 2)
+        let out = try LogStore.exportArchive(r)
+        try out.write(to:dir.appendingPathComponent("check.zip"))
+        let unzip = Process(); unzip.currentDirectoryURL = dir
+        unzip.executableURL = URL(fileURLWithPath:"/usr/bin/unzip"); unzip.arguments = ["-q","check.zip"]
+        try unzip.run(); unzip.waitUntilExit(); precondition(unzip.terminationStatus == 0)
+        let lines = try String(contentsOf:dir.appendingPathComponent("events.jsonl"),encoding:.utf8).split(separator:"\n")
+        precondition(lines.count == 2)
+        for row in lines { _ = try JSONSerialization.jsonObject(with:Data(row.utf8)) }
+        let report = try JSONSerialization.jsonObject(with:Data(contentsOf:dir.appendingPathComponent("summary.json"))) as? [String:Any]
+        precondition(report?["errors"] as? Int == 1)
+        let errors = try String(contentsOf:dir.appendingPathComponent("errors.txt"),encoding:.utf8)
+        precondition(!errors.contains("TEST_BEGIN") && errors.contains("TEST_TIMEOUT"))
+        print("LogTests passed including ZIP, trace and JSONL")
     }
 }
