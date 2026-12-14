@@ -36,7 +36,7 @@ final class MGKeychain {
 }
 
 @MainActor final class MGProvider: ObservableObject, SMSProvider, SMSFlowDelegate {
-    nonisolated func smsFlow(_ flow: SMSFlow, setChallengeReturn handler: @escaping () -> Void) {
+    nonisolated func smsFlow(_ flow: SMSFlow, setChallengeReturn handler: (() -> Void)?) {
         Task { @MainActor [weak self] in self?.onChallengeReturn = handler }
     }
     enum AccountPhase { case signedOut, signedIn, expired, unavailable }

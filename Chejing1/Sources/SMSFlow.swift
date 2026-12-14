@@ -10,7 +10,7 @@ import Combine
 }
 
 @MainActor protocol SMSFlowDelegate: AnyObject {
-    func smsFlow(_ flow: SMSFlow, setChallengeReturn handler: @escaping () -> Void)
+    func smsFlow(_ flow: SMSFlow, setChallengeReturn handler: (() -> Void)?)
 }
 
 @MainActor final class SMSFlow: ObservableObject {
