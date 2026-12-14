@@ -39,6 +39,10 @@ struct SMSPage: View {
                                 Text(flow.stage == .humanCheck ? "正在打开人机验证…" : flow.stage == .sending ? "正在请求发送短信…" : "正在登录…")
                             }.font(.footnote).foregroundColor(CJ.muted)
                         }
+                        if flow.busy || flow.stage == .waiting {
+                            Button("取消本次登录") { flow.cancelInput() }
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
                         if !flow.note.isEmpty {
                             Label(flow.note,systemImage:"info.circle").font(.footnote).foregroundColor(flow.stage == .waiting ? CJ.blue : .orange)
                                 .fixedSize(horizontal:false,vertical:true)
@@ -57,7 +61,7 @@ struct SMSPage: View {
                 }.cjCard()
                 VStack(alignment:.leading,spacing:8) {
                     Label("隐私与连接状态",systemImage:"hand.raised.fill").font(.subheadline.bold()).foregroundColor(CJ.blue)
-                    Text("此处只检查原生窗口显示和日志记录，不访问登录服务，也不能验证易盾。")
+                    Text(flow.available ? "请在本机完成验证。手机号与验证码不会写入诊断日志。" : "此处只检查原生窗口显示和日志记录，不访问登录服务，也不能验证易盾。")
                         .font(.caption).foregroundColor(CJ.muted).fixedSize(horizontal:false,vertical:true)
                 }.cjCard()
             }.padding(16).frame(maxWidth:620).frame(maxWidth:.infinity)
@@ -76,6 +80,6 @@ struct SMSPage: View {
                 LogStore.shared.record(.login,.normal,"本机测试弹窗已显示",code:"UI_SHEET_SHOWN",trace:trace)
             }
         }
-        .onDisappear { if flow.stage != .signedIn { flow.cancelInput() } }
+        .onDisappear { flow.leavePage() }
     }
 }

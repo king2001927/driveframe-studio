@@ -26,6 +26,15 @@ import Combine
         self.provider = provider; self.log = log; self.now = now
     }
     var available: Bool { provider != nil }
+    var accountLabel: String {
+        guard available else { return "未接入" }
+        switch stage {
+        case .signedIn: return "已登录"
+        case .waiting: return "待验证"
+        case .humanCheck, .sending, .verifying: return "验证中"
+        case .idle: return "未登录"
+        }
+    }
     var busy: Bool { stage == .humanCheck || stage == .sending || stage == .verifying }
     var remaining: Int { max(0,Int(ceil(nextSend - now()))) }
     var mobile: String? {
@@ -38,12 +47,21 @@ import Combine
     var canSend: Bool { available && !busy && stage != .signedIn && remaining == 0 && mobile != nil }
     var canLogin: Bool { available && stage == .waiting && mobile != nil && (4...8).contains(code.utf8.count) && code.utf8.allSatisfy { (48...57).contains($0) } }
     func edit(_ new: String) {
-        guard phone != new, !busy, stage != .signedIn else { return }
+        guard available, phone != new, !busy, stage != .signedIn else { return }
         revision = UUID(); phone = String(new.prefix(24)); code = ""; stage = .idle; note = ""
+    }
+    func leavePage() {
+        // The provider can present its own full-screen challenge over the login page.
+        // Explicit cancellation remains available during a request. Never retain an OTP on exit.
+        if busy || stage == .signedIn { return }
+        code = ""
+        if stage != .waiting { cancelInput() }
     }
     func cancelInput() {
         guard stage != .signedIn else { return }
-        revision = UUID(); provider?.cancel(); phone = ""; code = ""; note = ""; stage = .idle
+        revision = UUID()
+        if busy { provider?.cancel() }
+        phone = ""; code = ""; note = ""; stage = .idle
     }
     func send() async {
         guard canSend, let number = mobile, let provider else { return }
@@ -61,6 +79,11 @@ import Combine
             log.record(.login,.normal,"发码请求已确认",code:"SMS_SEND_OK",trace:trace)
         } catch {
             guard id == revision else { return }
+            if error is CancellationError {
+                stage = .idle; note = "操作已取消。"
+                log.record(.login,.detail,"验证或发码已取消",code:"SMS_CANCELLED",trace:trace)
+                return
+            }
             note = stage == .humanCheck ? "未完成人机验证，未请求短信。" : "未确认短信发送，请稍后重试。"
             if stage == .humanCheck {
                 log.record(.login,.error,"人机验证未完成，未请求短信",code:"CHALLENGE_FAILED",trace:trace)
@@ -86,6 +109,7 @@ import Combine
         }
     }
     func signOut() {
+        guard stage == .signedIn else { return }
         provider?.signOut(); stage = .idle; cancelInput(); log.record(.login,.normal,"退出账号")
     }
 }

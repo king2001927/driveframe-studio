@@ -236,7 +236,7 @@ struct SnapshotMap: View {
         self.openEnergy = openEnergy
         _expanded = State(initialValue: openEnergy)
     }
-    @StateObject private var sms = SMSFlow()
+    @EnvironmentObject private var sms: SMSFlow
     @AppStorage("theme") var theme = "system"
     var body: some View {
         ScrollViewReader { proxy in
@@ -258,7 +258,7 @@ struct SnapshotMap: View {
                         HStack(spacing: 8) {
                             CJTitle("lock.fill", "主账号短信登录", "名爵 MG7 · 燃油版")
                             Spacer(minLength: 0)
-                            Text(sms.available ? "未登录" : "离线预览")
+                            Text(sms.accountLabel)
                                 .font(.caption.bold()).foregroundColor(CJ.blue)
                                 .padding(.horizontal, 9).padding(.vertical, 5)
                                 .background(CJ.soft, in: Capsule())
@@ -266,7 +266,7 @@ struct SnapshotMap: View {
                         }.contentShape(Rectangle())
                     }.buttonStyle(.plain)
                     Divider()
-                    Text("独立预览版不发送短信，不影响已安装的车镜账号。")
+                    Text(sms.available ? "登录状态由账号服务确认。" : "还未接入短信服务，暂时无法发码。")
                         .font(.caption).foregroundColor(CJ.muted)
                 }.cjCard()
 

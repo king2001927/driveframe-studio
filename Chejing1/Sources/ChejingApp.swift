@@ -1,7 +1,9 @@
 import SwiftUI
 
 
-@main struct ChejingApp: App {
+@main @MainActor struct ChejingApp: App {
+    // Energy shortcuts recreate Profile. Keep the account and resend timer outside it.
+    @StateObject private var sms = SMSFlow()
     @State private var tab = 0
     @State private var jump = 0
     @AppStorage("theme") var theme = "system"
@@ -13,7 +15,7 @@ import SwiftUI
                 NavigationView { KeyHost() }.opacity(tab == 1 ? 1:0).allowsHitTesting(tab == 1).accessibilityHidden(tab != 1)
                 NavigationView { PositionPage() }.opacity(tab == 2 ? 1:0).allowsHitTesting(tab == 2).accessibilityHidden(tab != 2)
                 NavigationView { Profile(openEnergy: jump > 0) }.id(jump).opacity(tab == 3 ? 1:0).allowsHitTesting(tab == 3).accessibilityHidden(tab != 3)
-            }.safeAreaInset(edge:.bottom, spacing:0) { CJDock(tab:$tab) }.navigationViewStyle(.stack).environmentObject(garage)
+            }.safeAreaInset(edge:.bottom, spacing:0) { CJDock(tab:$tab) }.navigationViewStyle(.stack).environmentObject(garage).environmentObject(sms)
                 .preferredColorScheme(theme == "system" ? nil : (theme == "light" ? .light : .dark))
                 .environment(\.locale, Locale(identifier: "zh_CN"))
                 .onAppear { LogStore.shared.record(.app, .normal, "原生应用启动") }
