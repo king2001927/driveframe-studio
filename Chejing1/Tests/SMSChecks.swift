@@ -1,0 +1,35 @@
+import Foundation
+@MainActor final class Fixture: SMSProvider {
+    var fail = 0, sent = 0
+    var onSend: (() -> Void)?
+    func presentChallenge() async throws { if fail == 1 { throw CancellationError() } }
+    func requestSMS(for mobile:String) async throws {
+        if fail == 2 { throw CancellationError() }; sent += 1; onSend?()
+    }
+    func verify(for mobile:String, code:String) async throws { if fail == 3 { throw CancellationError() } }
+    func cancel() {}
+    func signOut() {}
+}
+@main struct SMSChecks {
+    @MainActor static func main() async {
+        let log = LogStore(path:":memory:")
+        let disabled = SMSFlow(log:log)
+        disabled.edit("13000000000"); await disabled.send()
+        precondition(!disabled.canSend && disabled.stage == .idle && disabled.note.isEmpty)
+        var clock = 100.0
+        let p = Fixture(), phone = "+86 130 0000 0000"
+        let f = SMSFlow(provider:p,log:log,now:{clock})
+        f.edit("1");precondition(!f.canSend)
+        f.edit(phone);precondition(f.canSend)
+        for i in 1...2 { p.fail = i; await f.send();precondition(f.remaining == 0 && f.stage == .idle && p.sent == 0) }
+        p.fail = 0; await f.send(); await f.send();precondition(f.remaining == 60 && p.sent == 1)
+        f.code = "abcde";precondition(!f.canLogin)
+        f.code = "202020"; f.edit("13900000000");precondition(f.code.isEmpty && !f.canLogin && !f.canSend)
+        clock += 60;await f.send();f.code = "202020";precondition(f.canLogin)
+        p.fail = 3; await f.submit();precondition(f.stage == .waiting && f.code.isEmpty)
+        p.fail = 0; f.code = "202020";await f.submit();precondition(f.stage == .signedIn && f.phone.isEmpty)
+        f.signOut();clock += 61;f.edit(phone);p.onSend = { f.cancelInput() };await f.send();precondition(f.stage == .idle && f.note.isEmpty && p.sent == 3)
+        let text = LogStore.exportText(log.entries());precondition(!text.contains("202020") && !text.contains("000000"))
+        print("PASS offline: unavailable, challenge, delivery, cooldown, number change, rejection, success, signout, cancellation, privacy")
+    }
+}

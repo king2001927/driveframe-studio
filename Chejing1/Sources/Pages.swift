@@ -137,13 +137,18 @@ struct SnapshotMap: View {
         Map(coordinateRegion:$region, annotationItems:[pin]) { p in MapMarker(coordinate:p.point,tint:.blue) }.clipShape(RoundedRectangle(cornerRadius:24))
     }
 }
-struct Profile: View {
+@MainActor struct Profile: View {
+    @StateObject private var sms = SMSFlow()
     @AppStorage("theme") var theme = "system"
     var body: some View {
         Form {
             Section {
                 Label("名爵 MG7 · 燃油版", systemImage:"car.fill")
-                ValueRow("在线服务","未接通")
+                NavigationLink(destination: SMSPage(flow:sms)) {
+                    Label("主账号短信登录", systemImage:"message.fill")
+                    Spacer()
+                    Text(sms.available ? (sms.stage == .signedIn ? "已登录" : "未登录") : "未接通").font(.caption).foregroundColor(.secondary)
+                }
             } footer: { Text("原生预览版不登录车辆账号，不发送控车指令。请保留原版使用在线功能。") }
             Section {
                 NavigationLink(destination:Records()) { Label("车况记录",systemImage:"clock.fill") }
@@ -157,7 +162,7 @@ struct Profile: View {
                     Text("深色").tag("dark")
                 }.pickerStyle(.segmented)
             }
-            ValueRow("车镜","1.0.0 (100) · 原生预览版")
+            ValueRow("车镜","1.0.1 (101) · 原生预览版")
         }.navigationTitle("我的")
     }
 }
