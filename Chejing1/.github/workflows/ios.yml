@@ -19,6 +19,10 @@ jobs:
           plutil -lint Resources/Info.plist
           plutil -lint Chejing.xcodeproj/project.pbxproj
           xcodebuild -list -project Chejing.xcodeproj
+      - name: Typecheck app sources
+        run: |
+          set -o pipefail
+          xcrun --sdk iphonesimulator swiftc -typecheck -parse-as-library -target arm64-apple-ios15.0-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" Sources/*.swift 2>&1 | tail -n 60
       - name: Compile and run BLE codec tests
         run: |
           set -euo pipefail

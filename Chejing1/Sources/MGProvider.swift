@@ -3,8 +3,7 @@ import UIKit
 import Combine
 import CryptoKit
 
-@MainActor final class MGProvider: ObservableObject, SMSProvider, SMSFlowDelegate {
-    func smsFlow(_ flow: SMSFlow, setChallengeReturn handler: (() -> Void)?) { onChallengeReturn = handler }
+@MainActor final class MGProvider: ObservableObject, SMSProvider {
     enum AccountPhase { case signedOut, signedIn, expired, unavailable }
     @Published private(set) var phase: AccountPhase = .signedOut
     @Published private(set) var session: MGSession?
@@ -13,15 +12,14 @@ import CryptoKit
     private let vault: MGKeychain
     private var challenge: Result<String, MGError>?
     private var challengeTime: Date?
-    private let captcha = NECaptcha()
+    private let captcha: NECaptcha
     private weak var presenter: UIViewController?
     private var loading = false
-    var onChallengeReturn: (() -> Void)?
-    var onSessionChange: ((MGSession?) -> Void)?
+    var onSessionChange: (@MainActor (MGSession?) -> Void)?
     var accountFingerprint: String? { session.map { MGProvider.hash($0.accountToken) } }
 
-    init(client: MGClient = MGClient(), vault: MGKeychain = MGKeychain()) {
-        self.client = client; self.vault = vault
+    init(client: MGClient = MGClient(), vault: MGKeychain = MGKeychain(), captcha: NECaptcha = NECaptcha()) {
+        self.client = client; self.vault = vault; self.captcha = captcha
         do {
             if let saved = try vault.load() {
                 if saved.expired { session = saved; phase = .expired; statusNote = "登录已过期，请重新登录。" }
@@ -47,7 +45,6 @@ import CryptoKit
         guard let host = presenter else { throw MGError.captchaFailed }
         let result: Result<String, MGError> = await withCheckedContinuation { continuation in
             captcha.present(from: host) { result in
-                self.onChallengeReturn?()
                 continuation.resume(returning: result)
             }
         }

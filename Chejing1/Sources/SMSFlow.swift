@@ -9,10 +9,6 @@ import Combine
     func signOut()
 }
 
-@MainActor protocol SMSFlowDelegate: AnyObject {
-    func smsFlow(_ flow: SMSFlow, setChallengeReturn handler: (() -> Void)?)
-}
-
 @MainActor final class SMSFlow: ObservableObject {
     enum Stage { case idle, humanCheck, sending, waiting, verifying, signedIn }
     @Published private(set) var stage = Stage.idle
@@ -50,13 +46,7 @@ import Combine
         let id = UUID(); revision = id; code = ""; note = ""; stage = .humanCheck
         log.record(.login, .detail, "开始人机验证")
         do {
-            if let delegate = provider as? SMSFlowDelegate {
-                delegate.smsFlow(self) { [weak self] in
-                    if let self = self, self.stage == .humanCheck, id == self.revision { self.cancelInput() }
-                }
-            }
             try await provider.presentChallenge()
-            if let delegate = provider as? SMSFlowDelegate { delegate.smsFlow(self, setChallengeReturn: nil) }
             guard id == revision else { return }
             stage = .sending
             try await provider.requestSMS(for: number)
@@ -64,7 +54,6 @@ import Combine
             nextSend = now() + 60; stage = .waiting; note = "发码请求已提交，请查看短信。"
             log.record(.login, .normal, "发码请求已返回")
         } catch {
-            if let delegate = provider as? SMSFlowDelegate { delegate.smsFlow(self, setChallengeReturn: nil) }
             guard id == revision else { return }
             if stage == .humanCheck && (error as? MGError) == .cancelled {
                 note = "已取消人机验证，未请求短信。"; stage = .idle

@@ -24,13 +24,16 @@ final class NECaptcha: NSObject, WKScriptMessageHandler, UIAdaptivePresentationC
         onResult = completion
         web.navigationDelegate = self
         web.loadHTMLString(Self.page, baseURL: nil)
-        let nav = UINavigationController(rootViewController: CaptchaController(web: web))
+        let controller = CaptchaController(web: web)
+        controller.onCancel = { [weak self] in self?.finish(.failure(.cancelled)) }
+        let nav = UINavigationController(rootViewController: controller)
         nav.modalPresentationStyle = .pageSheet
         if let sheet = nav.sheetPresentationController { sheet.detents = [.large()]; sheet.prefersGrabberVisible = false }
         nav.view.backgroundColor = .systemBackground
         navigation = nav
-        nav.presentationController?.delegate = self
-        host.present(nav, animated: true)
+        host.present(nav, animated: true) { [weak self] in
+            nav.presentationController?.delegate = self
+        }
     }
     private func finish(_ result: Result<String, MGError>) {
         guard running else { return }
@@ -83,6 +86,7 @@ extension NECaptcha: WKNavigationDelegate {
 }
 final class CaptchaController: UIViewController {
     let web: WKWebView
+    var onCancel: (() -> Void)?
     init(web: WKWebView) { self.web = web; super.init(nibName: nil, bundle: nil) }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     override func viewDidLoad() {
@@ -93,5 +97,5 @@ final class CaptchaController: UIViewController {
         web.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([web.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),web.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),web.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)])
     }
-    @objc func cancel() { dismiss(animated: true) }
+    @objc func cancel() { if let onCancel = onCancel { onCancel() } else { dismiss(animated: true) } }
 }

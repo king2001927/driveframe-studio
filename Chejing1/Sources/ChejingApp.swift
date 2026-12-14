@@ -18,11 +18,9 @@ import UniformTypeIdentifiers
                 .environment(\.locale, Locale(identifier: "zh_CN"))
                 .onAppear {
                     account.onSessionChange = { session in
-                        DispatchQueue.main.async {
                             if let session = session, let car = session.cars.first {
                                 keys.update(account: account.accountFingerprint ?? MGProvider.hash(session.accountToken), vin: car.vin, expiry: session.expiresAt)
                             } else { keys.clear() }
-                        }
                     }
                     account.refreshSession()
                     if let saved = account.session, !saved.expired, let car = saved.cars.first {
