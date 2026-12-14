@@ -28,7 +28,7 @@ struct SMSPage: View {
                 Button { Task { await flow.submit() } } label: { Text("登录").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).disabled(!flow.canLogin)
             }
             if !provider.statusNote.isEmpty { Text(provider.statusNote).font(.footnote).foregroundColor(.secondary) }
-            SMSHostView(flow: flow, provider: provider).frame(height: 0).accessibilityHidden(true)
+            SMSHostView(provider: provider).frame(height: 0).accessibilityHidden(true)
         }.navigationTitle("主账号短信登录").navigationBarTitleDisplayMode(.inline)
             .onAppear { provider.refreshSession(); flow.syncStatus() }
             .onDisappear { if flow.stage != .signedIn { flow.cancelInput() } }
