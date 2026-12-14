@@ -138,18 +138,23 @@ struct SnapshotMap: View {
     }
 }
 @MainActor struct Profile: View {
-    @StateObject private var sms = SMSFlow()
+    @EnvironmentObject private var provider: MGProvider
+    @State private var flow: SMSFlow
     @AppStorage("theme") var theme = "system"
+    init() {
+        _flow = State(initialValue: SMSFlow())
+    }
     var body: some View {
+        let usable = flow.available ? flow : SMSFlow(provider: provider)
         Form {
             Section {
                 Label("名爵 MG7 · 燃油版", systemImage:"car.fill")
-                NavigationLink(destination: SMSPage(flow:sms)) {
+                NavigationLink(destination: SMSPage(flow: usable, provider: provider)) {
                     Label("主账号短信登录", systemImage:"message.fill")
                     Spacer()
-                    Text(sms.available ? (sms.stage == .signedIn ? "已登录" : "未登录") : "未接通").font(.caption).foregroundColor(.secondary)
+                    Text(provider.phase == .signedIn ? "已登录" : provider.phase == .expired ? "已过期" : "未登录").font(.caption).foregroundColor(.secondary)
                 }
-            } footer: { Text("原生预览版不登录车辆账号，不发送控车指令。请保留原版使用在线功能。") }
+            } footer: { Text("仅保存本机登录会话；尚未接通车况同步与车控。") }
             Section {
                 NavigationLink(destination:Records()) { Label("车况记录",systemImage:"clock.fill") }
                 NavigationLink(destination:Energy()) { Label("能耗分析",systemImage:"chart.bar.fill") }
@@ -162,7 +167,37 @@ struct SnapshotMap: View {
                     Text("深色").tag("dark")
                 }.pickerStyle(.segmented)
             }
-            ValueRow("车镜","1.0.1 (101) · 原生预览版")
+            ValueRow("车镜","1.0.2 (102) · 原生短信登录")
         }.navigationTitle("我的")
     }
+}
+struct SMSHostView: UIViewRepresentable {
+    @ObservedObject var flow: SMSFlow
+    @ObservedObject var provider: MGProvider
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView(frame: .zero)
+        DispatchQueue.main.async { SMSHostView.attach(provider) }
+        return view
+    }
+    func updateUIView(_ view: UIView, context: Context) {
+        DispatchQueue.main.async { SMSHostView.attach(provider) }
+    }
+    @MainActor static func attach(_ provider: MGProvider) {
+        func search(_ base: UIViewController?) -> UIViewController? {
+            var top = base
+            while let next = top?.presentedViewController { top = next }
+            if let nav = top as? UINavigationController { return search(nav.visibleViewController ?? nav.topViewController) }
+            if let tab = top as? UITabBarController { return search(tab.selectedViewController) }
+            return top
+        }
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        let host = search(scene?.windows.first(where: \.isKeyWindow)?.rootViewController)
+        if let host = host { provider.attachPresenter(host) }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator(provider: provider) }
+    final class Coordinator {
+        let provider: MGProvider
+        init(provider: MGProvider) { self.provider = provider }
+    }
+    static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {}
 }

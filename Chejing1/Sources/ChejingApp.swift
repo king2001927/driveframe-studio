@@ -4,25 +4,36 @@ import UniformTypeIdentifiers
 @main struct ChejingApp: App {
     @AppStorage("theme") var theme = "system"
     @StateObject private var garage = Garage()
+    @StateObject private var account = MGProvider()
+    @StateObject private var keys = KeyModel()
     var body: some Scene {
         WindowGroup {
             TabView {
                 NavigationView { Dashboard() }.tabItem { Label("首页", systemImage: "house.fill") }
-                NavigationView { KeyHost() }.tabItem { Label("钥匙", systemImage: "key.fill") }
+                NavigationView { KeyPage().environmentObject(keys) }.tabItem { Label("钥匙", systemImage: "key.fill") }
                 NavigationView { PositionPage() }.tabItem { Label("位置", systemImage: "map.fill") }
-                NavigationView { Profile() }.tabItem { Label("我的", systemImage: "person.fill") }
-            }.navigationViewStyle(.stack).environmentObject(garage)
+                NavigationView { Profile().environmentObject(account) }.tabItem { Label("我的", systemImage: "person.fill") }
+            }.navigationViewStyle(.stack).environmentObject(garage).environmentObject(account)
                 .preferredColorScheme(theme == "system" ? nil : (theme == "light" ? .light : .dark))
                 .environment(\.locale, Locale(identifier: "zh_CN"))
-                .onAppear { LogStore.shared.record(.app, .normal, "原生应用启动") }
+                .onAppear {
+                    account.onSessionChange = { session in
+                        DispatchQueue.main.async {
+                            if let session = session, let car = session.cars.first {
+                                keys.update(account: account.accountFingerprint ?? MGProvider.hash(session.accountToken), vin: car.vin, expiry: session.expiresAt)
+                            } else { keys.clear() }
+                        }
+                    }
+                    account.refreshSession()
+                    if let saved = account.session, !saved.expired, let car = saved.cars.first {
+                        keys.update(account: account.accountFingerprint ?? MGProvider.hash(saved.accountToken), vin: car.vin, expiry: saved.expiresAt)
+                    }
+                    LogStore.shared.record(.app, .normal, "原生应用启动")
+                }
         }
     }
 }
 
-struct KeyHost: View {
-    @StateObject private var keys = KeyModel()
-    var body: some View { KeyPage().environmentObject(keys) }
-}
 
 final class Garage: ObservableObject {
     @Published private(set) var history: [VehicleSnapshot] = []

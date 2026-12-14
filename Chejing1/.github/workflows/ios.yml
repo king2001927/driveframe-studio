@@ -1,4 +1,4 @@
-name: Chejing SwiftUI 1.0.1
+name: Chejing SwiftUI 1.0.2
 on:
   workflow_dispatch:
 concurrency:
@@ -53,7 +53,7 @@ jobs:
       - name: SMS flow offline tests
         run: |
           set -eo pipefail
-          swiftc -parse-as-library Sources/SMSFlow.swift Sources/LogStore.swift Tests/SMSChecks.swift -lsqlite3 -o build/sms
+          swiftc -parse-as-library Sources/SMSFlow.swift Sources/MGSign.swift Sources/MGClient.swift Sources/LogStore.swift Tests/SMSChecks.swift -lsqlite3 -o build/sms
           build/sms | tee build/sms.txt
       - name: Build unsigned archive
         run: |
@@ -68,19 +68,19 @@ jobs:
           test -x "$APP/Chejing"
           test -f "$APP/Assets.car"
           test ! -e "$APP/web"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.0.1"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "101"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.0.2"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "102"
           test "$(/usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes:0' "$APP/Info.plist")" = "bluetooth-central"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' "$APP/Info.plist"
           mkdir -p build/ipa/Payload
           ditto "$APP" build/ipa/Payload/Chejing.app
-          (cd build/ipa && zip -qry ../Chejing-native-1.0.1.ipa Payload)
-          shasum -a 256 build/Chejing-native-1.0.1.ipa
+          (cd build/ipa && zip -qry ../Chejing-native-1.0.2.ipa Payload)
+          shasum -a 256 build/Chejing-native-1.0.2.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: Chejing-unsigned-1.0.1
-          path: Chejing1/build/Chejing-native-1.0.1.ipa
+          name: Chejing-unsigned-1.0.2
+          path: Chejing1/build/Chejing-native-1.0.2.ipa
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
