@@ -23,14 +23,13 @@ import WebKit
         running = true
         onResult = completion
         web.navigationDelegate = self
-        web.configuration.userContentController.removeScriptMessageHandler(forName: "challenge")
-        web.configuration.userContentController.add(self, name: "challenge")
         web.loadHTMLString(Self.page, baseURL: nil)
         let nav = UINavigationController(rootViewController: CaptchaController(web: web))
         nav.modalPresentationStyle = .pageSheet
         if let sheet = nav.sheetPresentationController { sheet.detents = [.large()]; sheet.prefersGrabberVisible = false }
         nav.view.backgroundColor = .systemBackground
         navigation = nav
+        nav.presentationController?.delegate = self
         host.present(nav, animated: true)
     }
     private func finish(_ result: Result<String, MGError>) {
@@ -39,6 +38,7 @@ import WebKit
         web.stopLoading()
         let deliver = onResult; onResult = nil
         let done = { deliver?(result) }
+        navigation?.presentationController?.delegate = nil
         if let nav = navigation { nav.dismiss(animated: true, completion: done) }
         else { done() }
         navigation = nil

@@ -36,9 +36,7 @@ final class MGKeychain {
 }
 
 @MainActor final class MGProvider: ObservableObject, SMSProvider, SMSFlowDelegate {
-    nonisolated func smsFlow(_ flow: SMSFlow, setChallengeReturn handler: (() -> Void)?) {
-        Task { @MainActor [weak self] in self?.onChallengeReturn = handler }
-    }
+    func smsFlow(_ flow: SMSFlow, setChallengeReturn handler: (() -> Void)?) { onChallengeReturn = handler }
     enum AccountPhase { case signedOut, signedIn, expired, unavailable }
     @Published private(set) var phase: AccountPhase = .signedOut
     @Published private(set) var session: MGSession?
@@ -80,8 +78,8 @@ final class MGKeychain {
         guard phase != .unavailable else { throw MGError.storage }
         guard let host = presenter else { throw MGError.captchaFailed }
         let result: Result<String, MGError> = await withCheckedContinuation { continuation in
-            captcha.present(from: host) { [weak self] result in
-                self?.onChallengeReturn?()
+            captcha.present(from: host) { result in
+                self.onChallengeReturn?()
                 continuation.resume(returning: result)
             }
         }
