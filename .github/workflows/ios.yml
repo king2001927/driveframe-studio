@@ -1,4 +1,4 @@
-name: Chejing SwiftUI 1.0.3
+name: Chejing SwiftUI 1.0.4
 on:
   workflow_dispatch:
 concurrency:
@@ -68,19 +68,19 @@ jobs:
           test -x "$APP/Chejing"
           test -f "$APP/Assets.car"
           test ! -e "$APP/web"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.0.3"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "103"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.0.4"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "104"
           test "$(/usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes:0' "$APP/Info.plist")" = "bluetooth-central"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' "$APP/Info.plist"
           mkdir -p build/ipa/Payload
           ditto "$APP" build/ipa/Payload/Chejing.app
-          (cd build/ipa && zip -qry ../Chejing-native-1.0.3.ipa Payload)
-          shasum -a 256 build/Chejing-native-1.0.3.ipa
+          (cd build/ipa && zip -qry ../Chejing-native-1.0.4.ipa Payload)
+          shasum -a 256 build/Chejing-native-1.0.4.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: Chejing-unsigned-1.0.3
-          path: Chejing1/build/Chejing-native-1.0.3.ipa
+          name: Chejing-unsigned-1.0.4
+          path: Chejing1/build/Chejing-native-1.0.4.ipa
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()

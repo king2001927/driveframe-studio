@@ -17,11 +17,11 @@ enum CJ {
     static let muted: Color = adaptive(0x536884, 0x959DAD)
     static let soft: Color = adaptive(0xE7F1FF, 0x1B2E4B)
     static let ink = adaptive(0x15253D, 0xF5F7FC)
-    fileprivate static let line = adaptive(0xDDE6F2, 0x2C3342)
-    fileprivate static let inset = adaptive(0xEFF4FA, 0x222B3B)
-    fileprivate static let orange = adaptive(0xB85B00, 0xF7AB49)
-    fileprivate static let glow = adaptive(0xDCECFF, 0x101629)
-    fileprivate static let shadow = adaptive(0x224B80, 0x000000).opacity(0.07)
+    static let line = adaptive(0xDDE6F2, 0x2C3342)
+    static let inset = adaptive(0xEFF4FA, 0x222B3B)
+    static let orange = adaptive(0xB85B00, 0xF7AB49)
+    static let glow = adaptive(0xDCECFF, 0x101629)
+    static let shadow = adaptive(0x224B80, 0x000000).opacity(0.07)
 }
 
 extension View {
@@ -75,7 +75,7 @@ struct CJTitle: View {
 
 struct Dashboard: View {
     @EnvironmentObject var garage: Garage
-    @Environment(\.sizeCategory) private var sizeCategory
+    let openEnergy: () -> Void
     var car: VehicleSnapshot? { garage.latest }
 
     var body: some View {
@@ -85,7 +85,7 @@ struct Dashboard: View {
                 controls
                 fuelCard
                 status
-                localRecords
+                energyPeek
             }
             .padding(16)
             .frame(maxWidth: 640)
@@ -105,14 +105,12 @@ struct Dashboard: View {
                     Text("我的 MG7").font(.system(size: 18, weight: .bold))
                     Text("车镜 · MG FUSION").tracking(1.35).font(.system(size: 9)).foregroundColor(CJ.muted)
                 }.frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
-                NavigationLink(destination: Records()) {
-                    roundIcon("clock.arrow.circlepath", CJ.muted)
-                }.accessibilityLabel("车况记录")
+                SnapshotRefresh()
             }
             HStack(spacing: 8) {
                 Text("燃油").foregroundColor(CJ.blue)
                     .padding(.horizontal, 12).frame(minHeight: 24).background(CJ.soft, in: Capsule())
-                Text(car == nil ? "未同步" : "本机快照")
+                Text(garage.example ? "演示快照" : car == nil ? "未同步" : "本机快照")
                     .padding(.horizontal, 12).frame(minHeight: 24).background(CJ.inset, in: Capsule())
             }.font(.caption2.weight(.semibold)).padding(.top, 16)
             Image("MG7").resizable().scaledToFit()
@@ -167,7 +165,7 @@ struct Dashboard: View {
                 .tint(.orange).padding(.top, 15)
                 .accessibilityLabel("剩余油量").accessibilityValue(metric(car?.fuel, "%"))
             Group {
-                if let car = car {
+                if garage.example { Text("0.6.2 只读样本 · 演示数据") } else if let car = car {
                     Text("记录于 \(car.date.formatted()) · 非实时车况")
                 } else {
                     Text("尚无本机记录 · 在线同步未接入")
@@ -192,53 +190,60 @@ struct Dashboard: View {
     }
 
     private var status: some View {
-        VStack(spacing: 12) {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                item("中央门锁", "lock", car?.locked.map { $0 ? "已锁止" : "未锁止" } ?? "—")
-                item("总里程", "speedometer", metric(car?.mileage," km"))
-                item("车内温度", "thermometer", metric(car?.temperature,"°C",1))
-                item("空调", "snowflake", car?.ac.map { $0 ? "已开启" : "已关闭" } ?? "—")
-            }
-            NavigationLink(destination: Details()) {
-                VStack(spacing: 15) {
-                    HStack {
-                        CJTitle("car", "车况详情", "胎压 · 车门 · 车窗")
-                        Spacer(); Image(systemName:"chevron.right").foregroundColor(CJ.blue)
+        VStack(spacing:12) {
+            NavigationLink(destination:Details()) {
+                HStack(spacing:10) {
+                    Image(systemName:"square.grid.2x2").foregroundColor(CJ.blue)
+                    Text("车况详情").font(.headline); Spacer()
+                    if let car = car, car.openCount > 0 || car.locked == false {
+                        Text(car.openCount > 0 ? car.alert : "未锁止").font(.caption).foregroundColor(CJ.orange)
                     }
-                    HStack {
-                        ForEach(0..<4) { i in
-                            VStack(spacing: 5) {
-                                Text(["左前","右前","左后","右后"][i]).font(.caption).foregroundColor(CJ.muted)
-                                Text(metric(car?.tires[i], "", 2)).font(.headline.monospacedDigit())
-                            }.frame(maxWidth: .infinity)
-                        }
-                    }
-                    Text("胎压单位 · bar").font(.caption2).foregroundColor(CJ.muted)
-                }.cjCard()
+                    Image(systemName:"chevron.right").font(.footnote).foregroundColor(CJ.muted)
+                }.frame(minHeight:44).contentShape(Rectangle())
             }.buttonStyle(.plain)
+            LazyVGrid(columns:[GridItem(.flexible()), GridItem(.flexible())],spacing:10) {
+                item("车锁状态","lock",car?.locked.map { $0 ? "已锁止":"未锁止" } ?? "—",car?.locked == false)
+                item("车门状态","rectangle.split.2x1",car?.doorsClosed.map { $0 ? "全部关闭":"有车门未关" } ?? "—",car?.doorsClosed == false)
+                item("车窗状态","rectangle",car?.windowsClosed.map { $0 ? "已关闭":"未关闭" } ?? "—",car?.windowsClosed == false)
+                item("车内温度","thermometer",metric(car?.temperature," °C",1))
+                item("总里程","speedometer",metric(car?.mileage," km"))
+                item("空调状态","snowflake",car?.ac.map { $0 ? "已开启":"已关闭" } ?? "—")
+            }
+            TirePanel(car:car,detail:false)
         }
     }
-    private func item(_ label: String, _ icon: String, _ amount: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label(label,systemImage:icon).font(.caption).foregroundColor(CJ.muted)
-            Text(amount).font(.headline.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.65)
-        }.cjCard()
+    private func item(_ label:String,_ icon:String,_ amount:String,_ warning:Bool = false) -> some View {
+        HStack(spacing:9) {
+            Image(systemName:icon).font(.title3).foregroundColor(CJ.blue).frame(width:38,height:38).background(CJ.soft,in:Circle())
+            VStack(alignment:.leading, spacing:4) {
+                Text(label).font(.caption2).foregroundColor(CJ.muted)
+                Text(amount).font(.system(size:14,weight:.semibold)).monospacedDigit().foregroundColor(warning ? CJ.orange : CJ.ink).lineLimit(1).minimumScaleFactor(0.6)
+            }
+        }.padding(12).frame(maxWidth:.infinity,alignment:.leading).cjSurface()
     }
-    private var localRecords: some View {
-        VStack(spacing: 16) {
-            NavigationLink(destination: Energy()) {
-                HStack {
-                    CJTitle("chart.bar", "能耗分析", "根据本机车况记录估算")
-                    Spacer(); Image(systemName: "chevron.right").foregroundColor(CJ.blue)
+    private var energyPeek: some View {
+        VStack(spacing:12) {
+            VStack(alignment:.leading,spacing:14) {
+                CJTitle("bolt","能耗速览","两次快照的百公里均值")
+                EnergyReadout(pair:garage.pair)
+                Button(action:openEnergy) {
+                    HStack { Text("查看能耗分析"); Spacer(); Image(systemName:"arrow.right") }
+                        .font(.subheadline.bold()).foregroundColor(CJ.blue).padding(13).background(CJ.soft,in:RoundedRectangle(cornerRadius:12))
                 }
-            }.buttonStyle(.plain)
-            Divider()
-            HStack {
-                ImportButton().buttonStyle(.bordered)
-                Spacer()
-                NavigationLink(destination: EntryForm()) { Label("手动记录", systemImage:"plus") }.buttonStyle(.borderedProminent)
-            }.tint(CJ.blue)
-        }.cjCard()
+            }.cjCard()
+            Text(garage.example ? "0.6.2 只读样本 · 演示数据" : car == nil ? "尚未同步" : "本机快照 · 非实时").font(.caption).foregroundColor(CJ.muted)
+        }
+    }
+}
+struct SnapshotRefresh: View {
+    @State private var notice = false
+    @EnvironmentObject var garage: Garage
+    var body: some View {
+        Button { notice = true } label: {
+            Image(systemName:"arrow.clockwise").font(.title3).foregroundColor(CJ.muted).frame(width:42,height:42).background(CJ.card,in:Circle())
+        }.accessibilityLabel("刷新车况").alert("车况刷新",isPresented:$notice) {
+            Button("知道了",role:.cancel) {}
+        } message: { Text(garage.example ? "当前为只读演示样本，可在我的 → 能耗分析关闭。" : "本预览版尚未连接车辆，暂时无法刷新在线车况。") }
     }
 }
 struct ValueRow: View {
@@ -257,9 +262,7 @@ struct CJHeader: View {
                 Text("车镜 · MG FUSION").tracking(1.35).font(.system(size:9)).foregroundColor(CJ.muted)
             }
             Spacer()
-            NavigationLink(destination: Records()) {
-                Image(systemName: "clock.arrow.circlepath").foregroundColor(CJ.muted).frame(width:42,height:42).background(CJ.card,in:Circle())
-            }.accessibilityLabel("车况记录")
+            SnapshotRefresh()
         }.font(.title3).padding(.bottom, 6)
     }
 }

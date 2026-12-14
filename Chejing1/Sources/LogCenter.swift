@@ -52,7 +52,7 @@ struct LogCenter: View {
                 CJHeader()
                 HStack(alignment:.firstTextBaseline) {
                     CJHeading("日志中心", "结构化诊断 · 仅保存在本机 · 最多 \(LogStore.capacity.formatted()) 条")
-                    Spacer(minLength:4); Text("1.0.3").font(.caption).foregroundColor(CJ.muted)
+                    Spacer(minLength:4); Text("1.0.4").font(.caption).foregroundColor(CJ.muted)
                 }
                 VStack(alignment:.leading, spacing:12) {
                     Text("记录模式 · 已存 \(entries.count) / \(LogStore.capacity)").font(.headline)

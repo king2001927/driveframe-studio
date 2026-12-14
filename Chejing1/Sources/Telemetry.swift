@@ -13,6 +13,12 @@ struct VehicleSnapshot: Codable {
     var longitude: Double?
     var valid: Bool = false
     var date: Date
+    var tankLiters: Double?
+    var reportedAt: Date?
+    var fuelAt: Date?
+    var rangeAt: Date?
+    var doorSummary: Bool?
+    var windowSummary: Bool?
 
     init(json: [String: Any]) {
         date = Date()
@@ -27,6 +33,9 @@ struct VehicleSnapshot: Codable {
         let data = vehicleData(main)
         let v = data["vehicle_value"] as? Fields ?? [:]
         let s = data["vehicle_state"] as? Fields ?? [:]
+        tankLiters = number(data["tankLiters"]).flatMap { $0 > 0 ? $0 : nil }
+        func at(_ value: Double?) -> Date? { value.map { Date(timeIntervalSince1970:$0/1000) } }
+        reportedAt = at(timestamp(data["update_time"]) ?? timestamp(v["update_time"]) ?? timestamp(data["reportedAt"]))
         var closedStatusKnown = false
         if !v.isEmpty || !s.isEmpty {
             // MG 燃油车：严格区分 JSON 数字和布尔，不以电量、油格等替代油量。
@@ -56,12 +65,16 @@ struct VehicleSnapshot: Codable {
             temperature = field(["cabinTemp", "interiorTemp", "insideTemp", "vehicleInsideTemp"], flexibleNumber)
             locked = field(["locked", "lockStatus"], flexibleBool)
             ac = field(["acOn", "acRunning", "airConditionOn"], flexibleBool)
-            closedStatusKnown = field(["doorsClosed", "doors", "windowsClosed", "windowClosed"], flexibleBool) != nil
+            doorSummary = field(["doorsClosed", "doors"], flexibleBool)
+            windowSummary = field(["windowsClosed", "windowClosed"], flexibleBool)
+            closedStatusKnown = doorSummary != nil || windowSummary != nil
             let bars = data["tirePressureBar"] as? [Any] ?? []
             tires = (0..<4).map { $0 < bars.count ? flexibleNumber(bars[$0]) : nil }
         }
         if let f = fuel, !(0...100).contains(f) { fuel = nil }
         if let r = range, !(0...5000).contains(r) { range = nil }
+        fuelAt = fuel == nil ? nil : at(timestamp(v["update_time"])) ?? reportedAt
+        rangeAt = range == nil ? nil : at(timestamp(v["update_time"])) ?? reportedAt
         if temperature == -40 { temperature = nil }
 
         // 兼容包仅逐项补缺或替换更新的燃油数据，不影响主包的车况与位置。
@@ -71,8 +84,8 @@ struct VehicleSnapshot: Codable {
             let a = timestamp(v["update_time"]) ?? timestamp(data["update_time"])
             let b = timestamp(values["update_time"]) ?? timestamp(other["update_time"])
             let newer = (b ?? 0) > (a ?? 0)
-            if let f = number(values["fuel_level_prc"]), (0...100).contains(f), fuel == nil || newer { fuel = f }
-            if let r = number(values["fuel_range"]), (0...5000).contains(r), range == nil || newer { range = r }
+            if let f = number(values["fuel_level_prc"]), (0...100).contains(f), fuel == nil || newer { fuel = f; fuelAt = at(b) }
+            if let r = number(values["fuel_range"]), (0...5000).contains(r), range == nil || newer { range = r; rangeAt = at(b) }
         }
         for (key, name) in [
             ("driver_door", "左前门"), ("passenger_door", "右前门"),
@@ -195,4 +208,60 @@ private func containers(_ root: Fields) -> [Fields] {
     }
     visit(root, 0)
     return rows.sorted { $0.length < $1.length }.map { $0.fields }
+}
+
+extension VehicleSnapshot {
+    static let positions = ["左前", "右前", "左后", "右后"]
+    static let doors = positions.map { $0+"门" } + ["引擎盖","后备箱"]
+    static let windows = positions.map { $0+"窗" } + ["天窗"]
+    var openCount: Int { (Self.doors + Self.windows).filter { openings[$0] == true }.count }
+    var alert: String {
+        if openCount > 0 { return "\(openCount) 处未关" }
+        let known = (Self.doors + Self.windows).filter { openings[$0] != nil }.count
+        return known == 11 ? "全部关闭" : (known == 0 ? "" : "部分未上报")
+    }
+    func closed(_ names: [String], _ summary: Bool?) -> Bool? {
+        let readings = names.compactMap { openings[$0] }
+        if readings.contains(true) { return false }
+        if readings.count == names.count { return true }
+        return readings.isEmpty ? summary : nil
+    }
+    var doorsClosed: Bool? { closed(Self.doors,doorSummary) }
+    var windowsClosed: Bool? { closed(Self.windows,windowSummary) }
+    func pressure(_ i:Int) -> Double? {
+        guard tires.indices.contains(i), let n = tires[i], n.isFinite, n > 0 else { return nil }; return n
+    }
+    // The two independent example points bundled in the 0.6.2 MG7 sample.
+    static let examplePair = [
+        VehicleSnapshot(json:["odometerKm":16238,"fuelPct":74]),
+        VehicleSnapshot(json:["odometerKm":16318,"fuelPct":63,"rangeKm":428,"locked":true,"doorsClosed":true,"tirePressureBar":[2.3,2.4,2.3,2.4],"tankLiters":65])
+    ]
+}
+struct EnergyPair {
+    let previous: VehicleSnapshot?
+    let current: VehicleSnapshot?
+    let example: Bool
+    init(_ history:[VehicleSnapshot], example:Bool = false) {
+        self.example = example
+        let samples = example ? VehicleSnapshot.examplePair : history
+        current = samples.last; previous = samples.dropLast().last
+    }
+    var distance: Double? {
+        guard let a = previous?.mileage, let b = current?.mileage, a >= 0, b > a, (b-a).isFinite else { return nil }
+        return b-a
+    }
+    var rate: Double? {
+        guard let before = previous, let after = current, let capacity = after.tankLiters else { return nil }
+        return after.consumption(since:before,capacity:capacity)
+    }
+    var reason: String {
+        guard current != nil else { return "尚未同步车辆，暂无快照。" }
+        guard previous != nil else { return "只有本次快照，等待下一次车况更新。" }
+        guard let km = distance else { return "缺少有效的区间里程。" }
+        guard km > 5 else { return "区间里程需超过 5 km。" }
+        guard let a = previous?.fuel, let b = current?.fuel else { return "两次快照的油量数据不完整。" }
+        guard a >= b else { return "区间内油量上升，可能加过油，暂不估算。" }
+        guard current?.tankLiters != nil else { return "缺少车辆油箱容积，暂无法估算油耗。" }
+        return rate == nil ? "当前区间无法估算。" : ""
+    }
 }

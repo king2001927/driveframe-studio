@@ -62,6 +62,23 @@ struct TelemetryTest {
         for capacity in [0.0, -1, Double.infinity, Double.nan] {
             precondition(car.consumption(since: previous, capacity: capacity) == nil)
         }
-        print("TelemetryTest passed")
+        let example = EnergyPair([],example:true)
+        precondition(example.distance == 80 && example.rate == 8.9375 && example.current?.doorsClosed == true)
+        precondition(EnergyPair([]).rate == nil && EnergyPair([previous]).rate == nil)
+        precondition(EnergyPair([previous,car]).rate == nil)
+        var partial = VehicleSnapshot(json:["vehicle_state":["driver_door":false,"passenger_window":true]])
+        precondition(partial.doorsClosed == nil && partial.windowsClosed == false && partial.alert == "1 处未关")
+        partial.openings["右前窗"] = false
+        precondition(partial.windowsClosed == nil && partial.alert == "部分未上报")
+        for key in VehicleSnapshot.doors + VehicleSnapshot.windows { partial.openings[key] = false }
+        precondition(partial.alert == "全部关闭" && partial.windowsClosed == true && partial.doorsClosed == true)
+        partial.openings["引擎盖"] = true; partial.openings["天窗"] = true
+        precondition(partial.alert == "2 处未关" && partial.windowsClosed == false && partial.doorsClosed == false)
+        precondition(example.current?.pressure(4) == nil && example.current?.pressure(0) == 2.3)
+        var end = old(16243,72); end.tankLiters = 65
+        precondition(EnergyPair([previous,end]).rate == nil)
+        end.mileage = 16318; end.fuel = 83
+        precondition(EnergyPair([previous,end]).rate == nil)
+        print("TelemetryTest passed: closures, tires, sample isolation, capacity, refueling, distance")
     }
 }
