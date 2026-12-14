@@ -1,6 +1,7 @@
 import Foundation
 import CryptoKit
 import Security
+import UIKit
 
 // Credentials stay in the Keychain. Status snapshots and logs contain no tokens or VIN.
 final class MGKeychain {

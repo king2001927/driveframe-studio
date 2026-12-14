@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import UIKit
 
 struct Details: View {
     @EnvironmentObject var garage: Garage
@@ -181,11 +182,11 @@ struct SMSHostView: UIViewRepresentable {
     let provider: MGProvider
     func makeUIView(context: Context) -> UIView {
         let view = UIView(frame: .zero)
-        DispatchQueue.main.async { SMSHostView.attach(provider) }
+        Task { @MainActor in SMSHostView.attach(provider) }
         return view
     }
     func updateUIView(_ view: UIView, context: Context) {
-        DispatchQueue.main.async { SMSHostView.attach(provider) }
+        Task { @MainActor in SMSHostView.attach(provider) }
     }
     @MainActor static func attach(_ provider: MGProvider) {
         func search(_ base: UIViewController?) -> UIViewController? {

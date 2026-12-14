@@ -1,7 +1,7 @@
 import UIKit
 import WebKit
 
-@MainActor final class NECaptcha: NSObject, WKScriptMessageHandler, UIAdaptivePresentationControllerDelegate {
+final class NECaptcha: NSObject, WKScriptMessageHandler, UIAdaptivePresentationControllerDelegate {
     private var onResult: ((Result<String, MGError>) -> Void)?
     private let web: WKWebView
     private var running = false
