@@ -16,7 +16,7 @@ import Combine
     @Published private(set) var stage = Stage.idle
     @Published private(set) var note = ""
     @Published private(set) var phone = ""
-    @Published var code = ""
+    @Published private(set) var code = ""
     @Published private(set) var nextSend: TimeInterval = 0
     private var revision = UUID()
     private let provider: SMSProvider?
@@ -49,6 +49,10 @@ import Combine
     func edit(_ new: String) {
         guard available, phone != new, !busy, stage != .signedIn else { return }
         revision = UUID(); phone = String(new.prefix(24)); code = ""; stage = .idle; note = ""
+    }
+    func updateCode(_ input: String) {
+        guard available, stage == .waiting else { return }
+        code = input.utf8.count <= 8 && input.utf8.allSatisfy({ (48...57).contains($0) }) ? input : ""
     }
     func leavePage() {
         // The provider can present its own full-screen challenge over the login page.

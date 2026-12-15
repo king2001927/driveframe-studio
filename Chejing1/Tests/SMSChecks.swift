@@ -33,13 +33,17 @@ import Foundation
         precondition(f.stage == .idle && f.note == "操作已取消。" && p.sent == 0)
         p.onChallenge = { [weak f] in f?.leavePage() }
         p.fail = 0; await f.send(); await f.send();precondition(f.remaining == 60 && p.sent == 1)
-        f.code = "202020"; f.leavePage(); clock += 12
+        f.updateCode("202020"); f.leavePage(); clock += 12
         precondition(f.code.isEmpty && f.remaining == 48 && f.stage == .waiting && p.cancelled == 0)
-        f.code = "abcde";precondition(!f.canLogin)
-        f.code = "202020"; f.edit("13900000000");precondition(f.code.isEmpty && !f.canLogin && !f.canSend)
-        clock += 60;await f.send();f.code = "202020";precondition(f.canLogin)
+        f.updateCode("abcde"); precondition(!f.canLogin)
+        f.updateCode("123"); precondition(!f.canLogin)
+        f.updateCode("1234"); precondition(f.canLogin)
+        f.updateCode("12345678"); precondition(f.canLogin)
+        f.updateCode("123456789"); precondition(!f.canLogin && f.code.isEmpty)
+        f.updateCode("202020"); f.edit("13900000000");precondition(f.code.isEmpty && !f.canLogin && !f.canSend)
+        clock += 60;await f.send();f.updateCode("202020");precondition(f.canLogin)
         p.fail = 3; await f.submit();precondition(f.stage == .waiting && f.code.isEmpty)
-        p.fail = 0; f.code = "202020";await f.submit();precondition(f.stage == .signedIn && f.phone.isEmpty)
+        p.fail = 0; f.updateCode("202020");await f.submit();precondition(f.stage == .signedIn && f.phone.isEmpty)
         f.leavePage(); precondition(f.accountLabel == "已登录")
         f.signOut();clock += 61;f.edit(phone);p.onSend = { f.cancelInput() };await f.send();precondition(f.stage == .idle && f.note.isEmpty && p.sent == 3)
         precondition(p.cancelled == 1 && f.accountLabel == "未登录")

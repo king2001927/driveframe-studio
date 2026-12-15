@@ -253,22 +253,7 @@ struct SnapshotMap: View {
                     }.pickerStyle(.segmented)
                 }.cjCard()
                 NavigationLink(destination: LogCenter()) { row("slider.horizontal.3", "日志中心").cjCard() }.buttonStyle(.plain)
-                VStack(alignment: .leading, spacing: 14) {
-                    NavigationLink(destination: SMSPage(flow:sms)) {
-                        HStack(spacing: 8) {
-                            CJTitle("lock.fill", "主账号短信登录", "名爵 MG7 · 燃油版")
-                            Spacer(minLength: 0)
-                            Text(sms.accountLabel)
-                                .font(.caption.bold()).foregroundColor(CJ.blue)
-                                .padding(.horizontal, 9).padding(.vertical, 5)
-                                .background(CJ.soft, in: Capsule())
-                            chevron
-                        }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                    Divider()
-                    Text(sms.available ? "登录状态由账号服务确认。" : "还未接入短信服务，暂时无法发码。")
-                        .font(.caption).foregroundColor(CJ.muted)
-                }.cjCard()
+                SMSCard(flow: sms)
 
                 Button {
                     withAnimation { expanded.toggle() }

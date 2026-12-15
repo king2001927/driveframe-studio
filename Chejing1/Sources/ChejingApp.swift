@@ -18,6 +18,9 @@ import SwiftUI
             }.safeAreaInset(edge:.bottom, spacing:0) { CJDock(tab:$tab) }.navigationViewStyle(.stack).environmentObject(garage).environmentObject(sms)
                 .preferredColorScheme(theme == "system" ? nil : (theme == "light" ? .light : .dark))
                 .environment(\.locale, Locale(identifier: "zh_CN"))
+                .onChange(of: tab) { newTab in
+                    if newTab != 3 { sms.leavePage() }
+                }
                 .onAppear { LogStore.shared.record(.app, .normal, "原生应用启动") }
         }
     }
