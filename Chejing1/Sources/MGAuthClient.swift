@@ -34,11 +34,11 @@ import Combine
         return current.value
     }
     func clearChallenge() { challenge = nil }
-    func resolve(_ result: Result<String, Error>) {
+    func resolve(_ result: Result<String, MGAuthError>) {
         guard let pending = continuation else { request = nil; return }
         continuation = nil
         request = nil
-        pending.resume(with:result)
+        pending.resume(with:result.mapError { $0 as Error })
     }
     func cancel() { resolve(.failure(MGAuthError.cancelled)) }
     private func logChallenge(_ event: StaticString) {
