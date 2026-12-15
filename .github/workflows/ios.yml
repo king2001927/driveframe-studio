@@ -50,6 +50,11 @@ jobs:
           set -eo pipefail
           swiftc -parse-as-library Sources/Telemetry.swift Tests/TelemetryTest.swift -o build/t && build/t | tee build/telemetry.txt
           swiftc -parse-as-library Sources/LogStore.swift Tests/LogTests.swift -lsqlite3 -o build/l && build/l | tee build/logtest.txt
+      - name: MG auth protocol offline tests
+        run: |
+          set -eo pipefail
+          swiftc -parse-as-library Sources/MGAuth.swift Sources/LogStore.swift Tests/MGAuthChecks.swift -lsqlite3 -o build/mgauth
+          build/mgauth | tee build/mgauth.txt
       - name: SMS flow offline tests
         run: |
           set -eo pipefail
@@ -96,4 +101,5 @@ jobs:
             Chejing1/build/telemetry.txt
             Chejing1/build/logtest.txt
             Chejing1/build/sms.txt
+            Chejing1/build/mgauth.txt
           if-no-files-found: ignore

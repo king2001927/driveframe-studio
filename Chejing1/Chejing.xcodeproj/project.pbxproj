@@ -31,6 +31,9 @@
 				920000000000000000000016 = {isa = PBXBuildFile; fileRef = 910000000000000000000016; };
 				940000000000000000000000 = {isa = PBXBuildFile; fileRef = 930000000000000000000000; };
 				940000000000000000000001 = {isa = PBXBuildFile; fileRef = 930000000000000000000001; };
+				940000000000000000000004 = {isa = PBXBuildFile; fileRef = 930000000000000000000004; };
+				940000000000000000000003 = {isa = PBXBuildFile; fileRef = 930000000000000000000003; };
+				940000000000000000000002 = {isa = PBXBuildFile; fileRef = 930000000000000000000002; };
 				/* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -60,6 +63,9 @@
 				910000000000000000000016 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Telemetry.swift; sourceTree = "<group>"; };
 				930000000000000000000000 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SMSFlow.swift; sourceTree = "<group>"; };
 				930000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SMSPage.swift; sourceTree = "<group>"; };
+				930000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MGAuthChallenge.swift; sourceTree = "<group>"; };
+				930000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MGAuthClient.swift; sourceTree = "<group>"; };
+				930000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MGAuth.swift; sourceTree = "<group>"; };
 				/* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -95,6 +101,9 @@
 				910000000000000000000016,
 				930000000000000000000000,
 				930000000000000000000001,
+				930000000000000000000004,
+				930000000000000000000003,
+				930000000000000000000002,
 				A00000000000000000000011 /* ChejingApp.swift */,
 				D10000000000000000000004,
 				D10000000000000000000003,
@@ -205,6 +214,9 @@
 				920000000000000000000016,
 				940000000000000000000000,
 				940000000000000000000001,
+				940000000000000000000004,
+				940000000000000000000003,
+				940000000000000000000002,
 				A00000000000000000000001 /* ChejingApp.swift in Sources */,
 				D20000000000000000000004,
 				D20000000000000000000003,

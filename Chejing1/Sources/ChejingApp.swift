@@ -3,7 +3,10 @@ import SwiftUI
 
 @main @MainActor struct ChejingApp: App {
     // Energy shortcuts recreate Profile. Keep the account and resend timer outside it.
-    @StateObject private var sms = SMSFlow()
+    @StateObject private var sms = SMSFlow(
+        providerFactory: { MGAuthClient.configured() },
+        hasSavedSession: { MGAccountStore.load() != nil }
+    )
     @State private var tab = 0
     @State private var jump = 0
     @AppStorage("theme") var theme = "system"

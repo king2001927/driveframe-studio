@@ -19,11 +19,25 @@ import Combine
     @Published private(set) var code = ""
     @Published private(set) var nextSend: TimeInterval = 0
     private var revision = UUID()
-    private let provider: SMSProvider?
+    private var provider: SMSProvider?
+    private let providerFactory: () -> SMSProvider?
+    private let hasSavedSession: () -> Bool
     private let now: () -> TimeInterval
     private let log: LogStore
-    init(provider: SMSProvider? = nil, log: LogStore = .shared, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
-        self.provider = provider; self.log = log; self.now = now
+    init(provider: SMSProvider? = nil, providerFactory: @escaping () -> SMSProvider? = { nil },
+         hasSavedSession: @escaping () -> Bool = { false }, log: LogStore = .shared,
+         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        self.providerFactory = providerFactory
+        self.hasSavedSession = hasSavedSession
+        self.provider = provider ?? providerFactory()
+        self.log = log; self.now = now
+        if self.provider != nil && hasSavedSession() { stage = .signedIn }
+    }
+    func reloadProvider() {
+        guard stage != .signedIn else { return }
+        provider = providerFactory()
+        note = ""
+        if provider != nil && hasSavedSession() { stage = .signedIn }
     }
     var available: Bool { provider != nil }
     var accountLabel: String {
@@ -88,7 +102,7 @@ import Combine
                 log.record(.login,.detail,"验证或发码已取消",code:"SMS_CANCELLED",trace:trace)
                 return
             }
-            note = stage == .humanCheck ? "未完成人机验证，未请求短信。" : "未确认短信发送，请稍后重试。"
+            note = (error as? LocalizedError)?.errorDescription ?? (stage == .humanCheck ? "未完成人机验证，未请求短信。" : "未确认短信发送，请稍后重试。")
             if stage == .humanCheck {
                 log.record(.login,.error,"人机验证未完成，未请求短信",code:"CHALLENGE_FAILED",trace:trace)
             } else {
@@ -108,7 +122,7 @@ import Combine
             phone = ""; stage = .signedIn; log.record(.login,.normal,"短信登录已确认",code:"SIGN_IN_OK",trace:trace)
         } catch {
             guard id == revision else { return }
-            stage = .waiting; note = "登录未完成，请检查验证码或重新获取。"
+            stage = .waiting; note = (error as? LocalizedError)?.errorDescription ?? "登录未完成，请检查验证码或重新获取。"
             log.record(.login,.error,"短信登录未完成",code:"SIGN_IN_FAILED",trace:trace)
         }
     }
