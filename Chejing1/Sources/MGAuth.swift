@@ -133,7 +133,7 @@ enum MGAuthSignature {
         func escape(_ text: String) -> String {
             text.utf8.map { byte in
                 if (byte >= 48 && byte <= 57) || (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122) || byte == 45 || byte == 46 || byte == 95 || byte == 126 {
-                    return String(UnicodeScalar(byte))
+                    return String(decoding: [byte], as: UTF8.self)
                 }
                 return String(format:"%%%02X", byte)
             }.joined()
