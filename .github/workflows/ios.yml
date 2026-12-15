@@ -53,8 +53,8 @@ jobs:
       - name: MG auth protocol offline tests
         run: |
           set -eo pipefail
-          swiftc -parse-as-library Sources/MGAuth.swift Sources/LogStore.swift Tests/MGAuthChecks.swift -lsqlite3 -o build/mgauth
-          build/mgauth | tee build/mgauth.txt
+          swiftc -parse-as-library Sources/MGAuth.swift Sources/LogStore.swift Tests/MGAuthChecks.swift -lsqlite3 -o build/mgauth > build/mgauth.txt 2>&1
+          build/mgauth | tee -a build/mgauth.txt
       - name: SMS flow offline tests
         run: |
           set -eo pipefail

@@ -65,7 +65,7 @@ private struct MGAuthChallengeWeb: UIViewRepresentable {
         func cancel() { finish(.failure(.cancelled)) }
     }
     private static func page(captchaID: String) -> String {
-        let id = captchaID.filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
+        let id = captchaID.utf8.filter { ($0 >= 48 && $0 <= 57) || ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) || $0 == 45 || $0 == 95 }.map { String(UnicodeScalar($0)) }.joined()
         return """
         <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
         <style>html,body{margin:0;background:#f6f8fc;color:#172033;font-family:-apple-system,sans-serif}section{display:flex;justify-content:center;padding:24px 10px;min-height:320px;box-sizing:border-box}p{text-align:center;color:#667085;font-size:14px;line-height:1.7}</style></head>

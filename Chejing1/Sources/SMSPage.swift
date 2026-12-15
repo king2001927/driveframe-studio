@@ -61,7 +61,7 @@ import SwiftUI
                 .font(.caption).foregroundColor(CJ.muted).fixedSize(horizontal:false,vertical:true)
         }.cjCard().tint(CJ.blue)
         .onDisappear { flow.leavePage() }
-        .sheet(item: $gateway.request, onDismiss: { gateway.resolve(.failure(.cancelled)) }) { request in
+        .sheet(item: $gateway.request, onDismiss: { gateway.resolve(.failure(MGAuthError.cancelled)) }) { request in
             MGAuthChallengeSheet(captchaID: request.captchaID) { result in gateway.resolve(result) }
         }
     }

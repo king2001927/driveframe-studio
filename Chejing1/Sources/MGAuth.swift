@@ -115,7 +115,9 @@ enum MGAccountStore {
 }
 enum MGAuthSignature {
     static func canonicalJSON(_ fields: [String:String]) -> String {
-        guard let data = try? JSONEncoder().encode(fields) else { return "{}" }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(fields) else { return "{}" }
         return String(decoding:data, as:UTF8.self)
     }
     static func base64url(_ data: Data) -> String {

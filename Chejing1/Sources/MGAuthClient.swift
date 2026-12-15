@@ -56,8 +56,8 @@ import Combine
         guard let config = MGAuthConfigStore.load() else { return nil }
         return MGAuthClient(config:config, log:log)
     }
-    init(config: MGAuthConfig, log: LogStore = .shared, gateway: MGAuthChallengeGateway = .shared) {
-        self.config = config; self.log = log; self.gateway = gateway
+    init(config: MGAuthConfig, log: LogStore = .shared) {
+        self.config = config; self.log = log; self.gateway = MGAuthChallengeGateway.shared
         self.service = MGAuthService(config:config, transport:MGAuthHTTPTransport(config:config, log:log))
     }
     func presentChallenge() async throws {
